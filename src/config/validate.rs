@@ -1,8 +1,9 @@
 use std::{
+    env::{self},
     fmt::Display,
     fs,
     io::{self, IsTerminal},
-    path::PathBuf,
+    path::{self, Path, PathBuf},
     process,
 };
 
@@ -287,14 +288,10 @@ fn print_diagnostic(is_error: bool, diag: &Diagnostic, content: &str, c: &Colors
 impl Config {
     pub fn validate(path: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
         let c = Colors::detect();
+        let tilde_path = Self::to_tilde_path(&path)?.display().to_string();
 
         let content = fs::read_to_string(&path).unwrap_or_else(|e| {
-            eprintln!(
-                "{}×{} Failed to read '{}': {e}",
-                c.red,
-                c.reset,
-                path.display()
-            );
+            eprintln!("{}×{} Failed to read '{}': {e}", c.red, c.reset, tilde_path);
             process::exit(1);
         });
 
@@ -325,7 +322,7 @@ impl Config {
                 report.warnings.len(),
                 c.reset,
                 c.bold,
-                path.display(),
+                tilde_path,
                 c.reset
             );
             process::exit(1);
@@ -334,11 +331,7 @@ impl Config {
         if report.warnings.is_empty() {
             println!(
                 "{}✓{} Config is valid: {}{}{}",
-                c.green,
-                c.reset,
-                c.bold,
-                path.display(),
-                c.reset
+                c.green, c.reset, c.bold, tilde_path, c.reset
             );
         } else {
             println!(
@@ -349,11 +342,45 @@ impl Config {
                 report.warnings.len(),
                 c.reset,
                 c.bold,
-                path.display(),
+                tilde_path,
                 c.reset
             );
         }
 
         Ok(config)
+    }
+
+    fn expand_tilde(path: &Path) -> Option<PathBuf> {
+        let rest = path.strip_prefix("~").ok()?;
+        let home = Self::home_dir()?;
+
+        Some(home.join(rest))
+    }
+
+    #[allow(dead_code)]
+    fn to_full_path(path: PathBuf) -> io::Result<PathBuf> {
+        let expanded = Self::expand_tilde(&path).unwrap_or(path);
+        path::absolute(&expanded)
+    }
+
+    fn to_tilde_path(path: &Path) -> io::Result<PathBuf> {
+        let expanded = Self::expand_tilde(path).unwrap_or_else(|| path.to_path_buf());
+        let abs_path = path::absolute(&expanded)?;
+
+        let Some(home) = Self::home_dir() else {
+            return Ok(abs_path);
+        };
+
+        match abs_path.strip_prefix(&home) {
+            Ok(rest) if rest.as_os_str().is_empty() => Ok(PathBuf::from("~")),
+            Ok(rest) => Ok(Path::new("~").join(rest)),
+            Err(_) => Ok(abs_path),
+        }
+    }
+
+    fn home_dir() -> Option<PathBuf> {
+        env::var_os("HOME")
+            .or_else(|| env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
     }
 }
