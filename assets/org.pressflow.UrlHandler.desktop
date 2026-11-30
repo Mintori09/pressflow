@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=pressflow URL handler
+Comment=Open pressflow chord groups from pressflow:// links
+Exec=pressflow open-url %u
+Icon=pressflow
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/pressflow;
