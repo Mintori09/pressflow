@@ -1,7 +1,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::config::key_binding::KeyBinding;
+use crate::key_binding::KeyBinding;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

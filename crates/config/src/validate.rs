@@ -9,7 +9,7 @@ use std::{
 
 use indexmap::IndexMap;
 
-use crate::config::{
+use crate::{
     key_binding::KeyBinding,
     model::{ChordNode, Config},
 };

@@ -6,7 +6,13 @@ rust-version = "1.91"
 publish = false
 
 [workspace]
-members = ["crates/core", "crates/ipc", "crates/wayland", "crates/x11"]
+members = [
+  "crates/config",
+  "crates/core",
+  "crates/ipc",
+  "crates/wayland",
+  "crates/x11",
+]
 
 [workspace.package]
 edition = "2024"
@@ -44,6 +50,7 @@ strip = "none"
 debug = "full"
 
 [dependencies]
+config = { path = "crates/config" }
 arc-swap = "1.9.5"
 clap = { version = "4.6.9", features = ["derive", "help", "usage"] }
 error-context = "0.1.2"
