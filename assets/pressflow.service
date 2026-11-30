@@ -1,0 +1,14 @@
+[Unit]
+Description=Pressflow Modal Keyboard Chord Overlay
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/pressflow
+Restart=on-failure
+RestartSec=2
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target

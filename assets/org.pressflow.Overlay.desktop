@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=pressflow
+Comment=Universal Linux Modal Keyboard Chord Overlay
+Exec=pressflow toggle
+Icon=pressflow
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+NoDisplay=true

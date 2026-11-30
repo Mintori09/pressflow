@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg_grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+    <linearGradient id="pf_stem" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="pf_loop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="45%" stop-color="#3584e4"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle Canvas with Clean White Background & Subtle Border -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg_grad)" stroke="#e2e8f0" stroke-width="8"/>
+  <!-- Tactile Pillar (Press) - Centered -->
+  <rect x="100" y="112" width="64" height="288" rx="32" fill="url(#pf_stem)"/>
+  <!-- Modal Chevron Loop (Flow) -->
+  <path d="M 194,142 L 292,142 C 346,142 382,176 382,217 C 382,258 346,292 292,292 L 194,292" 
+        fill="none" stroke="url(#pf_loop)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Terminal Beam Cursor -->
+  <line x1="208" y1="217" x2="288" y2="217" stroke="#2563eb" stroke-width="20" stroke-linecap="round"/>
+</svg>
