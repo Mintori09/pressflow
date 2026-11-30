@@ -1,8 +1,6 @@
 use clap::Parser;
-use pressflow::{
-    cli::{Args, Commands},
-    config::{default_config_path, model::Config},
-};
+use config::{default_config_path, model::Config};
+use pressflow::cli::{Args, Commands};
 
 fn main() {
     let cli = Args::parse();
@@ -18,8 +16,7 @@ fn main() {
             print!("Hide");
         }
         Some(Commands::Check { path }) => {
-            let target = path.unwrap_or_else(default_config_path);
-            let _ = Config::validate(target);
+            let _ = Config::validate(path.unwrap_or_else(default_config_path));
         }
         Some(Commands::Settings) => {
             print!("Settings")

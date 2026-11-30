@@ -1,0 +1,16 @@
+[package]
+name = "config"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+arc-swap = "1.9.5"
+indexmap.workspace = true
+notify = "9.0.0"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = { version = "1.2.2", features = ["preserve_order"] }
+
+[dev-dependencies]
+tempfile = "3.0"

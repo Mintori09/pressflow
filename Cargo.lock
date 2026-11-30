@@ -823,6 +823,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "config"
+version = "0.1.0"
+dependencies = [
+ "arc-swap",
+ "indexmap",
+ "notify",
+ "serde",
+ "tempfile",
+ "toml 1.2.2+spec-1.1.0",
+]
+
+[[package]]
 name = "const-field-offset"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3432,6 +3444,7 @@ version = "0.1.0"
 dependencies = [
  "arc-swap",
  "clap",
+ "config",
  "error-context",
  "indexmap",
  "notify",

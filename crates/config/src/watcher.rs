@@ -8,7 +8,7 @@ use std::{
 use arc_swap::{ArcSwap, Guard};
 use notify::{Config as NotifyConfig, RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::config::{model::Config, validate::validate};
+use crate::{model::Config, validate::validate};
 
 const DEBOUND_TIME: Duration = Duration::from_secs(2);
 const DELAY_TIME: Duration = Duration::from_millis(100);
