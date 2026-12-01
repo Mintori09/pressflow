@@ -4,10 +4,11 @@ use std::{
     fs,
     io::{self, IsTerminal},
     path::{self, Path, PathBuf},
-    process,
 };
 
 use indexmap::IndexMap;
+
+use crate::error::ConfigError;
 
 use crate::{
     key_binding::KeyBinding,
@@ -286,24 +287,22 @@ fn print_diagnostic(is_error: bool, diag: &Diagnostic, content: &str, c: &Colors
 }
 
 impl Config {
-    pub fn validate(path: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn validate(path: PathBuf) -> Result<Self, ConfigError> {
         let c = Colors::detect();
         let tilde_path = Self::to_tilde_path(&path)?.display().to_string();
 
-        let content = fs::read_to_string(&path).unwrap_or_else(|e| {
+        let content = fs::read_to_string(&path).inspect_err(|e| {
             eprintln!("{}×{} Failed to read '{}': {e}", c.red, c.reset, tilde_path);
-            process::exit(1);
-        });
+        })?;
 
-        let config: Config = toml::from_str(&content).unwrap_or_else(|e| {
+        let config: Config = toml::from_str(&content).inspect_err(|e| {
             eprintln!(
                 "{}×{} Invalid TOML in '{}':\n{e}",
                 c.red,
                 c.reset,
                 path.display()
             );
-            process::exit(1);
-        });
+        })?;
 
         let report = validate(&config);
 
@@ -325,7 +324,8 @@ impl Config {
                 tilde_path,
                 c.reset
             );
-            process::exit(1);
+            let messages: Vec<&str> = report.errors.iter().map(|e| e.message.as_str()).collect();
+            return Err(ConfigError::Validation(messages.join("; ")));
         }
 
         if report.warnings.is_empty() {

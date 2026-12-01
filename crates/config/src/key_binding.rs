@@ -1,4 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::error::KeyBindingError;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -38,7 +40,6 @@ pub enum KeyCode {
     PageDown,
     Insert,
     Function(u8),
-    Leader,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -84,13 +85,6 @@ impl KeyBinding {
         }
     }
 
-    pub fn leader() -> Self {
-        Self {
-            modifiers: KeyModifiers::default(),
-            code: KeyCode::Leader,
-        }
-    }
-
     fn canonicalize(mut self) -> Self {
         match self.code {
             KeyCode::Char(' ') => {
@@ -111,13 +105,13 @@ impl KeyBinding {
         self
     }
 
-    pub fn parse(raw: &str) -> Result<Self, String> {
+    pub fn parse(raw: &str) -> Result<Self, KeyBindingError> {
         if raw == " " {
             return Ok(Self::space());
         }
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Err("Key binding cannot be empty".to_string());
+            return Err(KeyBindingError::Empty);
         }
 
         if trimmed.chars().count() == 1 {
@@ -126,14 +120,12 @@ impl KeyBinding {
         }
 
         if !(trimmed.starts_with('<') && trimmed.ends_with('>')) {
-            return Err(format!(
-                "Invalid key notation '{raw}': multi-character keys must use <...> syntax"
-            ));
+            return Err(KeyBindingError::MissingBrackets(raw.to_string()));
         }
 
         let inner = &trimmed[1..trimmed.len() - 1];
         if inner.is_empty() {
-            return Err("Empty <> key notation".to_string());
+            return Err(KeyBindingError::EmptyBrackets);
         }
 
         let (mod_parts, key_str): (Vec<&str>, &str) = if inner == "-" {
@@ -151,7 +143,7 @@ impl KeyBinding {
             (mods.to_vec(), key_part[0])
         };
         if key_str.is_empty() {
-            return Err(format!("Missing key name in '{raw}'"));
+            return Err(KeyBindingError::MissingKeyName(raw.to_string()));
         }
 
         let mut mods = KeyModifiers::default();
@@ -161,7 +153,12 @@ impl KeyBinding {
                 "a" | "alt" | "m" | "meta" => mods.alt = true,
                 "s" | "shift" => mods.shift = true,
                 "d" | "super" | "mod4" | "win" | "cmd" => mods.super_key = true,
-                other => return Err(format!("Unknown modifier '{other}' in '{raw}'")),
+                other => {
+                    return Err(KeyBindingError::UnknownModifier {
+                        modifier: other.to_string(),
+                        raw: raw.to_string(),
+                    });
+                }
             }
         }
 
@@ -222,7 +219,7 @@ impl KeyBinding {
     }
 }
 
-fn parse_key_code(s: &str) -> Result<KeyCode, String> {
+fn parse_key_code(s: &str) -> Result<KeyCode, KeyBindingError> {
     if s.chars().count() == 1 {
         let c = s.chars().next().unwrap();
         return Ok(if c == ' ' {
@@ -248,16 +245,15 @@ fn parse_key_code(s: &str) -> Result<KeyCode, String> {
         "pageup" | "page_up" | "prior" => Ok(KeyCode::PageUp),
         "pagedown" | "page_down" | "next" => Ok(KeyCode::PageDown),
         "insert" => Ok(KeyCode::Insert),
-        "leader" => Ok(KeyCode::Leader),
         lower if lower.starts_with('f') => {
             if let Ok(n) = lower[1..].parse::<u8>()
                 && (1..=24).contains(&n)
             {
                 return Ok(KeyCode::Function(n));
             }
-            Err(format!("Unknown key '<{s}>'"))
+            Err(KeyBindingError::UnknownKey(s.to_string()))
         }
-        _ => Err(format!("Unknown key '<{s}>'")),
+        _ => Err(KeyBindingError::UnknownKey(s.to_string())),
     }
 }
 
@@ -280,7 +276,6 @@ fn key_code_canonical_name(code: KeyCode) -> String {
         KeyCode::PageDown => "PageDown".to_string(),
         KeyCode::Insert => "Insert".to_string(),
         KeyCode::Function(n) => format!("F{n}"),
-        KeyCode::Leader => "Leader".to_string(),
     }
 }
 
@@ -330,10 +325,6 @@ mod tests {
         assert_eq!(
             KeyBinding::parse("<M-F12>").unwrap().to_canonical_string(),
             "<A-F12>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<leader>").unwrap().to_canonical_string(),
-            "<Leader>"
         );
         assert_eq!(
             KeyBinding::parse("<Super-CR>")
