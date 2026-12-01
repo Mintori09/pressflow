@@ -8,7 +8,7 @@ use std::{
 use arc_swap::{ArcSwap, Guard};
 use notify::{Config as NotifyConfig, RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::{model::Config, validate::validate};
+use crate::{error::ConfigError, model::Config, validate::validate};
 
 const DEBOUND_TIME: Duration = Duration::from_secs(2);
 const DELAY_TIME: Duration = Duration::from_millis(100);
@@ -19,7 +19,7 @@ pub struct ConfigManager {
 }
 
 impl ConfigManager {
-    pub fn new(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new(path: &str) -> Result<Self, ConfigError> {
         let config = Self::load_from_file(path)?;
         Ok(Self {
             config: ArcSwap::from_pointee(config),
@@ -27,13 +27,13 @@ impl ConfigManager {
         })
     }
 
-    fn load_from_file(path: &str) -> Result<Config, Box<dyn std::error::Error>> {
+    fn load_from_file(path: &str) -> Result<Config, ConfigError> {
         let content = fs::read_to_string(path)?;
         let config: Config = toml::from_str(&content)?;
         let report = validate(&config);
         if !report.errors.is_empty() {
             let messages: Vec<&str> = report.errors.iter().map(|e| e.message.as_str()).collect();
-            return Err(format!("Config validation failed: {}", messages.join("; ")).into());
+            return Err(ConfigError::Validation(messages.join("; ")));
         }
         Ok(config)
     }
@@ -42,15 +42,13 @@ impl ConfigManager {
         self.config.load()
     }
 
-    pub fn reload(&self) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn reload(&self) -> Result<(), ConfigError> {
         let new_config = Self::load_from_file(&self.path)?;
         self.config.store(Arc::new(new_config));
         Ok(())
     }
 
-    pub fn watch_for_changes(
-        manager: Arc<ConfigManager>,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn watch_for_changes(manager: Arc<ConfigManager>) -> Result<(), ConfigError> {
         let (tx, rx) = channel();
 
         let mut watcher = RecommendedWatcher::new(

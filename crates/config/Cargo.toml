@@ -10,6 +10,7 @@ arc-swap = "1.9.5"
 indexmap.workspace = true
 notify = "9.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
 toml = { version = "1.2.2", features = ["preserve_order"] }
 
 [dev-dependencies]
