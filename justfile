@@ -40,7 +40,7 @@ lint:
 
 # Run all tests
 test *args:
-    cargo test --all-targets {{args}}
+    cargo nextest run --workspace {{args}}
 
 # Run all CI checks locally (format, lint, test)
 ci: fmt-check lint test
