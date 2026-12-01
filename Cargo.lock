@@ -831,6 +831,7 @@ dependencies = [
  "notify",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "toml 1.2.2+spec-1.1.0",
 ]
 
@@ -881,6 +882,9 @@ dependencies = [
 [[package]]
 name = "core"
 version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "core-foundation"
