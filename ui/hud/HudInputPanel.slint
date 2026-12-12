@@ -1,0 +1,73 @@
+// Inline input prompt shown on the HUD for actions that need {input}.
+import { ThemeTokens } from "../tokens.slint";
+
+export component HudInputPanel inherits VerticalLayout {
+    in property <string> breadcrumb: "[root]";
+    in property <string> prompt-label: "Input";
+    in-out property <string> input-value: "";
+    callback submitted(string);
+    callback cancelled();
+
+    padding: ThemeTokens.space-md;
+    spacing: ThemeTokens.space-md;
+
+    // Header bar
+    Rectangle {
+        height: ThemeTokens.control-height-lg;
+        border-radius: ThemeTokens.corner-radius-inner;
+        background: ThemeTokens.bg-secondary;
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-md;
+            padding-right: ThemeTokens.space-md;
+            spacing: ThemeTokens.space-sm;
+
+            Text {
+                text: root.breadcrumb;
+                color: ThemeTokens.accent;
+                font-size: ThemeTokens.font-md;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0;
+                overflow: elide;
+                text: root.prompt-label;
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Text field
+    Rectangle {
+        height: 36px;
+        border-radius: ThemeTokens.corner-radius-small;
+        background: ThemeTokens.bg-primary;
+        border-width: input-field.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+        border-color: input-field.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-strong;
+
+        input-field := TextInput {
+            x: ThemeTokens.space-sm;
+            width: parent.width - ThemeTokens.space-lg;
+            height: 100%;
+            text <=> root.input-value;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-md;
+            vertical-alignment: center;
+            accessible-label: root.prompt-label;
+            init => { self.focus(); }
+            accepted => { root.submitted(self.text); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.cancelled();
+                    return accept;
+                }
+                return reject;
+            }
+        }
+    }
+}

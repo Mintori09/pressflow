@@ -1,0 +1,123 @@
+// Which-Key bottom-bar layout content.
+import { ThemeTokens } from "../tokens.slint";
+import { KeycapBadge } from "../components/KeycapBadge.slint";
+import { HudChordItem } from "HudChordItem.slint";
+import { HudStatusPill } from "HudStatusPill.slint";
+import { HudStateText } from "HudStateText.slint";
+
+export component HudWhichKeyPanel inherits VerticalLayout {
+    in property <string> breadcrumb: "[root]";
+    in property <bool> is-sticky: false;
+    in property <bool> is-repeat-mode: false;
+    in property <string> error-message: "";
+    in property <string> repeat-hint: "";
+    in property <bool> is-loading: false;
+    in property <string> loading-label: "Loading...";
+    in property <[HudChordItem]> items: [];
+    in property <int> columns: 4;
+    in property <bool> any-icons: false;
+
+    padding: ThemeTokens.space-md;
+    spacing: ThemeTokens.space-sm;
+
+    // Compact Breadcrumb Bar
+    HorizontalLayout {
+        height: 22px;
+        padding-left: ThemeTokens.space-xs;
+        padding-right: ThemeTokens.space-xs;
+        alignment: space-between;
+
+        Text {
+            text: root.breadcrumb;
+            color: ThemeTokens.accent;
+            font-size: ThemeTokens.font-md;
+            font-weight: 700;
+            vertical-alignment: center;
+            min-width: 0;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            spacing: ThemeTokens.space-sm;
+
+            if root.is-sticky : HudStatusPill {
+                label: "Pinned";
+            }
+            if root.is-repeat-mode : HudStatusPill {
+                label: "Repeat";
+                strong: true;
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0;
+                overflow: elide;
+                text: root.error-message != ""
+                    ? root.error-message
+                    : (root.is-repeat-mode
+                        ? "Hold/tap to repeat · Esc to exit"
+                        : (root.repeat-hint != "" ? (root.repeat-hint + " · Esc back · ? help") : "Esc back · ? help"));
+                color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Loading state for dynamic actions
+    if root.is-loading : HudStateText {
+        accent: true;
+        text: "Loading dynamic actions: " + root.loading-label;
+    }
+
+    // Empty state when no bindings exist
+    if !root.is-loading && root.items.length == 0 : HudStateText {
+        text: "No bindings configured";
+    }
+
+    // Multi-column Which-Key Grid
+    if root.items.length > 0 : GridLayout {
+        spacing: ThemeTokens.space-md;
+        for item[idx] in root.items : HorizontalLayout {
+            row: Math.floor(idx / Math.max(1, root.columns));
+            col: Math.mod(idx, Math.max(1, root.columns));
+            spacing: ThemeTokens.space-sm;
+            height: ThemeTokens.control-height-md;
+
+            KeycapBadge {
+                key-char: item.key;
+                active: item.active;
+            }
+
+            Rectangle {
+                width: root.any-icons ? ThemeTokens.icon-size-sm : 10px;
+                if item.has-icon : Image {
+                    source: item.icon;
+                    width: ThemeTokens.icon-size-sm;
+                    height: ThemeTokens.icon-size-sm;
+                    y: (parent.height - self.height) / 2;
+                    image-fit: contain;
+                }
+                if !item.has-icon : Text {
+                    text: item.is-group ? "›" : " ";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-lg;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: item.label;
+                color: item.active ? ThemeTokens.accent : (item.is-group ? ThemeTokens.accent : ThemeTokens.text-primary);
+                font-size: ThemeTokens.font-md;
+                font-weight: item.is-group ? 600 : 500;
+                vertical-alignment: center;
+                overflow: elide;
+                min-width: 110px;
+                preferred-width: 140px;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}

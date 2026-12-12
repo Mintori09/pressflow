@@ -1,0 +1,133 @@
+// Classic (and compact) HUD list layout content.
+import { ThemeTokens } from "../tokens.slint";
+import { KeycapBadge } from "../components/KeycapBadge.slint";
+import { HudChordItem } from "HudChordItem.slint";
+import { HudStatusPill } from "HudStatusPill.slint";
+import { HudStateText } from "HudStateText.slint";
+
+export component HudClassicPanel inherits VerticalLayout {
+    in property <string> breadcrumb: "[root]";
+    in property <string> prompt-hint: "Press key";
+    in property <string> error-message: "";
+    in property <bool> is-sticky: false;
+    in property <bool> is-repeat-mode: false;
+    in property <bool> is-loading: false;
+    in property <string> loading-label: "Loading...";
+    in property <[HudChordItem]> items: [];
+    in property <bool> any-icons: false;
+
+    padding: ThemeTokens.space-lg;
+    spacing: ThemeTokens.space-md;
+
+    // Header bar
+    Rectangle {
+        height: ThemeTokens.control-height-lg;
+        border-radius: ThemeTokens.corner-radius-inner;
+        background: ThemeTokens.bg-secondary;
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-md;
+            padding-right: ThemeTokens.space-md;
+            spacing: ThemeTokens.space-md;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: ThemeTokens.space-sm;
+                Text {
+                    text: "Pressflow";
+                    color: ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-md;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                if root.is-sticky : HudStatusPill {
+                    label: "Pinned";
+                }
+                if root.is-repeat-mode : HudStatusPill {
+                    label: "Repeat";
+                    strong: true;
+                }
+                Text {
+                    text: root.breadcrumb;
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-md;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0;
+                overflow: elide;
+                text: root.error-message != "" ? root.error-message : root.prompt-hint;
+                color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Loading state for dynamic actions
+    if root.is-loading : HudStateText {
+        accent: true;
+        text: "Loading dynamic actions: " + root.loading-label;
+    }
+
+    // Empty state when no bindings exist
+    if !root.is-loading && root.items.length == 0 : HudStateText {
+        text: "No bindings configured";
+    }
+
+    // Chord items list
+    if root.items.length > 0 : VerticalLayout {
+        spacing: ThemeTokens.space-sm;
+        for item in root.items : HorizontalLayout {
+            spacing: ThemeTokens.space-md;
+            height: 36px;
+
+            KeycapBadge {
+                key-char: item.key;
+                active: item.active;
+            }
+
+            if root.any-icons : Rectangle {
+                width: ThemeTokens.icon-size-lg;
+                if item.has-icon : Image {
+                    source: item.icon;
+                    width: ThemeTokens.icon-size-lg;
+                    height: ThemeTokens.icon-size-lg;
+                    y: (parent.height - self.height) / 2;
+                    image-fit: contain;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                min-width: 0;
+                Text {
+                    text: item.label;
+                    color: item.active ? ThemeTokens.accent : ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-md;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if item.desc != "" : Text {
+                    text: item.desc;
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    overflow: elide;
+                }
+            }
+
+            if item.is-group : Text {
+                text: "›";
+                color: ThemeTokens.accent;
+                font-size: ThemeTokens.font-xl;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
