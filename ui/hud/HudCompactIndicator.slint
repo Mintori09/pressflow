@@ -1,0 +1,63 @@
+// Compact icon indicator content (shown during cheatsheet delay or hidden mode).
+import { ThemeTokens } from "../tokens.slint";
+
+export component HudCompactIndicator inherits HorizontalLayout {
+    in property <string> compact-keys: "";
+    in property <string> compact-label: "";
+
+    padding-left: root.compact-keys != "" ? ThemeTokens.space-md : 0px;
+    padding-right: root.compact-keys != "" ? ThemeTokens.space-md : 0px;
+    spacing: ThemeTokens.space-sm;
+    alignment: center;
+
+    icon_badge := Rectangle {
+        width: root.compact-keys != "" ? 22px : 28px;
+        height: root.compact-keys != "" ? 22px : 28px;
+        border-radius: root.compact-keys != "" ? ThemeTokens.radius-sm : ThemeTokens.radius-md;
+        background: ThemeTokens.icon-backdrop;
+        y: (parent.height - self.height) / 2;
+        clip: true;
+
+        Image {
+            width: root.compact-keys != "" ? ThemeTokens.icon-size-md : 24px;
+            height: root.compact-keys != "" ? ThemeTokens.icon-size-md : 24px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("../../assets/icons/pressflow.svg");
+            image-fit: contain;
+        }
+    }
+
+    if root.compact-keys != "" : Rectangle {
+        height: 22px;
+        y: (parent.height - self.height) / 2;
+        border-radius: ThemeTokens.corner-radius-small;
+        background: ThemeTokens.accent.with-alpha(0.2);
+        border-width: ThemeTokens.border-width;
+        border-color: ThemeTokens.accent.with-alpha(0.5);
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-2xs;
+            padding-right: ThemeTokens.space-2xs;
+
+            Text {
+                text: root.compact-keys;
+                color: ThemeTokens.accent;
+                font-size: ThemeTokens.font-sm;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if root.compact-keys != "" : Text {
+        text: root.compact-label;
+        color: ThemeTokens.text-primary;
+        font-size: ThemeTokens.font-lg;
+        font-weight: 600;
+        vertical-alignment: center;
+        min-width: 0;
+        max-width: 240px;
+        overflow: elide;
+    }
+}

@@ -1,0 +1,115 @@
+// Inline Yes/No confirmation prompt shown on the HUD for actions with ask = true.
+import { ThemeTokens } from "../tokens.slint";
+import { ActionButton } from "../components/ActionButton.slint";
+
+export component HudConfirmPanel inherits VerticalLayout {
+    in property <string> breadcrumb: "[root]";
+    in property <string> action-label: "";
+    in property <string> action-command: "";
+    callback confirmed();
+    callback cancelled();
+
+    padding: ThemeTokens.space-md;
+    spacing: ThemeTokens.space-md;
+
+    // Header bar
+    Rectangle {
+        height: ThemeTokens.control-height-lg;
+        border-radius: ThemeTokens.corner-radius-inner;
+        background: ThemeTokens.bg-secondary;
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-md;
+            padding-right: ThemeTokens.space-md;
+            spacing: ThemeTokens.space-sm;
+
+            Text {
+                text: root.breadcrumb;
+                color: ThemeTokens.accent;
+                font-size: ThemeTokens.font-md;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0;
+                overflow: elide;
+                text: "Confirm action";
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Action label & command preview
+    VerticalLayout {
+        spacing: ThemeTokens.space-xs;
+
+        Text {
+            text: root.action-label != "" ? ("Run \"" + root.action-label + "\"?") : "Run this action?";
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-md;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+
+        if root.action-command != "" : Rectangle {
+            height: 28px;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.bg-elevated;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            Text {
+                x: ThemeTokens.space-sm;
+                width: parent.width - ThemeTokens.space-lg;
+                height: 100%;
+                text: root.action-command;
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Keyboard listener + Yes / No buttons
+    fs := FocusScope {
+        height: ThemeTokens.control-height-md;
+        init => { self.focus(); }
+
+        key-pressed(event) => {
+            if (event.text == "y" || event.text == "Y" || event.text == Key.Return) {
+                root.confirmed();
+                return accept;
+            }
+            if (event.text == "n" || event.text == "N" || event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            return reject;
+        }
+
+        HorizontalLayout {
+            spacing: ThemeTokens.space-sm;
+            alignment: end;
+
+            ActionButton {
+                label: "No (N)";
+                btn-width: 76px;
+                btn-height: ThemeTokens.control-height-sm;
+                clicked => { root.cancelled(); }
+            }
+
+            ActionButton {
+                label: "Yes (Y)";
+                variant: "primary";
+                btn-width: 76px;
+                btn-height: ThemeTokens.control-height-sm;
+                clicked => { root.confirmed(); }
+            }
+        }
+    }
+}

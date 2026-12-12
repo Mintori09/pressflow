@@ -1,0 +1,26 @@
+// Status chip used for "Pinned" / "Repeat" indicators in the HUD.
+import { ThemeTokens } from "../tokens.slint";
+
+export component HudStatusPill inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> strong: false;
+
+    height: ThemeTokens.control-height-xs;
+    border-radius: ThemeTokens.corner-radius-small;
+    background: ThemeTokens.accent.with-alpha(root.strong ? 0.25 : 0.18);
+    border-width: ThemeTokens.border-width;
+    border-color: root.strong ? ThemeTokens.accent : ThemeTokens.accent.with-alpha(0.45);
+
+    HorizontalLayout {
+        padding-left: ThemeTokens.space-2xs;
+        padding-right: ThemeTokens.space-2xs;
+
+        Text {
+            text: root.label;
+            color: ThemeTokens.accent;
+            font-size: ThemeTokens.font-xs;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}

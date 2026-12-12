@@ -1,0 +1,11 @@
+// One-line status message (loading / empty state) used by the HUD layouts.
+import { ThemeTokens } from "../tokens.slint";
+
+export component HudStateText inherits Text {
+    in property <bool> accent: false;
+
+    color: root.accent ? ThemeTokens.accent : ThemeTokens.text-secondary;
+    font-size: ThemeTokens.font-md;
+    horizontal-alignment: center;
+    overflow: elide;
+}
