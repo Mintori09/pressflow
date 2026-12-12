@@ -128,7 +128,15 @@ pub fn validate(config: &Config) -> ValidateReport {
         1000,
     );
 
-    validate_nodes(&config.keys, "keymap", &mut report);
+    if config.behavior.default_terminal.trim().is_empty() {
+        report.error(
+            "behavior.default_terminal",
+            "behavior.default_terminal cannot be empty".to_string(),
+            Some("Use \"auto\" or a terminal command."),
+        );
+    }
+
+    validate_nodes(&config.keys, "keys", &mut report);
 
     report
 }
@@ -153,6 +161,14 @@ fn validate_nodes(
                         &node_path,
                         format!("{node_path}: unknown action prefix in '{}'", action.command),
                         Some("Use a valid prefix: app:, cmd:, snippet:, key:, wm:, media:, volume:, http://, https://"),
+                    );
+                }
+
+                if action.options.terminal && !action.command.starts_with("cmd:") {
+                    report.warning(
+                        &node_path,
+                        format!("{node_path}: 'terminal' only applies to cmd: actions"),
+                        None,
                     );
                 }
 
@@ -382,5 +398,27 @@ impl Config {
         env::var_os("HOME")
             .or_else(|| env::var_os("USERPROFILE"))
             .map(PathBuf::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn example_config_parses() {
+        let src = include_str!("../../../examples/config.example.toml");
+        let c: Config = toml::from_str(src).unwrap();
+        assert!(validate(&c).errors.is_empty());
+        let keys: Vec<String> = c.keys.keys().map(|k| format!("{k:?}")).collect();
+        assert_eq!(keys.len(), 11, "{keys:?}");
+        match c.keys.values().next().unwrap() {
+            ChordNode::Action(a) => assert!(a.options.focus),
+            _ => panic!("t should be action"),
+        }
+        let ChordNode::Group(m) = c.keys.values().last().unwrap() else { panic!() };
+        assert_eq!(m.label, "Media & Audio");
+        let ChordNode::Group(s) = m.children.values().find(|n| matches!(n, ChordNode::Group(_))).unwrap() else { panic!() };
+        assert_eq!(s.label, "Media");
     }
 }
