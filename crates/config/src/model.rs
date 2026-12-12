@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::key_binding::KeyBinding;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub appearance: AppearanceConfig,
     pub behavior: BehaviorConfig,
@@ -33,13 +33,13 @@ pub enum LayoutMode {
 #[serde(rename_all = "kebab-case")]
 pub enum HudAnchor {
     Top,
+    #[default]
     Bottom,
     Left,
     Right,
     Center,
     TopLeft,
     TopRight,
-    #[default]
     BottomLeft,
     BottomRight,
 }
@@ -47,13 +47,13 @@ pub enum HudAnchor {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CheatsheetIdleMode {
-    Indicator,
     #[default]
+    Indicator,
     Invisible,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AppearanceConfig {
     pub color_scheme: ColorScheme,
     pub corner_radius: f32,
@@ -81,9 +81,8 @@ impl Default for AppearanceConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct BehaviorConfig {
-    pub autostart: bool,
     pub cheatsheet_delay_ms: u64,
     pub cheatsheet_hidden: bool,
     pub cheatsheet_idle_mode: CheatsheetIdleMode,
@@ -100,7 +99,6 @@ pub struct BehaviorConfig {
 impl Default for BehaviorConfig {
     fn default() -> Self {
         Self {
-            autostart: true,
             cheatsheet_delay_ms: 1000,
             cheatsheet_hidden: false,
             cheatsheet_idle_mode: CheatsheetIdleMode::default(),
@@ -117,10 +115,12 @@ impl Default for BehaviorConfig {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ActionOptions {
     pub repeatable: bool,
     pub ask: bool,
+    pub focus: bool,
+    pub terminal: bool,
 }
 
 #[derive(Deserialize)]
@@ -173,4 +173,28 @@ pub struct GroupNode {
 pub enum ChordNode {
     Action(ActionNode),
     Group(GroupNode),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn action_options_all_flags() {
+        let a: ActionNode = toml::from_str::<IndexMap<String, ActionNode>>(
+            r#"x = ["cmd:ls", "L", { repeatable = true, ask = true, focus = true, terminal = true }]"#,
+        )
+        .unwrap()
+        .swap_remove("x")
+        .unwrap();
+        assert_eq!(
+            a.options,
+            ActionOptions { repeatable: true, ask: true, focus: true, terminal: true }
+        );
+    }
+
+    #[test]
+    fn unknown_field_rejected() {
+        assert!(toml::from_str::<Config>("[appearance]\nhud_margins = 1").is_err());
+    }
 }

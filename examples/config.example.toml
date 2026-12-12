@@ -9,7 +9,6 @@ hud_anchor = "bottom"   # top | bottom | left | right | center | top-left | top-
 hud_margin = 16
 
 [behavior]
-autostart = true
 cheatsheet_delay_ms = 1000
 cheatsheet_hidden = false
 cheatsheet_idle_mode = "indicator"  # indicator | invisible
@@ -22,12 +21,12 @@ auto_reload_config = true
 default_terminal = "auto"
 allow_external_url_triggers = false
 
-[keymap]
+[keys]
 
-# Action: <key> = ["<type>:<command>", "<Label>", { repeatable = <bool>, ask = <bool>}]
+# Action: <key> = ["<type>:<command>", "<Label>", { repeatable = <bool>, ask = <bool>, focus = <bool>, terminal = <bool> }]
 # URLs (http://, https://) can be used directly without a type prefix.
 # Variables: {input}, {input:Prompt}, {clipboard}, {selection}, {date}, {time}, {timestamp}, {env:VAR}
-t = ["app:kitty", "Terminal", { repeatable = true }]
+t = ["app:kitty", "Terminal", { focus = true }]
 b = ["app:firefox", "Browser", { repeatable = true }]
 g = ["https://github.com", "GitHub", { repeatable = false }]
 s = ["https://www.google.com/search?q={clipboard}", "Search Clipboard"]
@@ -42,14 +41,14 @@ h = [
 r = ["cmd:systemctl reboot", "Reboot"]
 
 # Group & Nested Group
-[keymap.m]
+[keys.m]
 label = "Media & Audio"
 p = ["media:play_pause", "Play / Pause"]
 n = ["media:next", "Next", { repeatable = true }]
 u = ["volume:up:5", "Volume +5%", { repeatable = true }]
 d = ["volume:down:5", "Volume -5%", { repeatable = true }]
 
-[keymap.m.s]
+[keys.m.s]
 label = "Media"
 p = ["media:play_pause", "Play / Pause"]
 m = ["media:mute", "Mute"]
