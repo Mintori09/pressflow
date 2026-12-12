@@ -1,0 +1,158 @@
+import { ThemeTokens } from "../tokens.slint";
+
+component MenuRowItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> disabled: false;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: 26px;
+    border-radius: ThemeTokens.radius-sm;
+    opacity: root.disabled ? 0.45 : 1.0;
+    background: ta.has-hover && !root.disabled
+        ? (root.danger ? ThemeTokens.danger.with-alpha(0.15) : ThemeTokens.accent)
+        : transparent;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: !root.disabled;
+
+    Text {
+        x: ThemeTokens.space-sm;
+        width: parent.width - ThemeTokens.space-lg;
+        height: 100%;
+        text: root.label;
+        color: root.danger
+            ? ThemeTokens.danger
+            : (ta.has-hover && !root.disabled ? ThemeTokens.accent-fg : ThemeTokens.text-primary);
+        font-size: ThemeTokens.font-sm;
+        font-weight: root.danger ? 600 : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        enabled: !root.disabled;
+        mouse-cursor: root.disabled ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component RowOverflowMenu inherits Rectangle {
+    in property <bool> is-group: false;
+    in property <bool> is-input: false;
+    in property <bool> is-ask: false;
+    in property <bool> is-repeat-mode: false;
+    callback add-child-action();
+    callback add-child-group();
+    callback toggle-input();
+    callback toggle-ask();
+    callback toggle-repeat-mode();
+    callback duplicate();
+    callback export-node();
+    callback delete-node();
+
+    width: 28px;
+    height: 28px;
+    border-radius: ThemeTokens.radius-sm;
+    background: ta.pressed ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+    animate background { duration: ThemeTokens.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: "More actions";
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                menu.show();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: "⋯";
+        color: ThemeTokens.text-primary;
+        font-size: ThemeTokens.font-md;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            fs.focus();
+            menu.show();
+        }
+    }
+
+    menu := PopupWindow {
+        x: root.width - 196px;
+        y: root.height + ThemeTokens.space-xs;
+        width: 196px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        Rectangle {
+            border-radius: ThemeTokens.radius-md;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-xs;
+                spacing: 2px;
+
+                if root.is-group : MenuRowItem {
+                    label: "Add child action";
+                    clicked => { root.add-child-action(); menu.close(); }
+                }
+                if root.is-group : MenuRowItem {
+                    label: "Add child group";
+                    clicked => { root.add-child-group(); menu.close(); }
+                }
+                if root.is-group : Rectangle {
+                    height: 1px;
+                    background: ThemeTokens.border-subtle;
+                }
+
+                if !root.is-group : MenuRowItem {
+                    label: root.is-ask ? "Disable ask confirmation" : "Enable ask confirmation";
+                    clicked => { root.toggle-ask(); menu.close(); }
+                }
+                if !root.is-group : MenuRowItem {
+                    label: root.is-input ? "Disable input prompt" : "Enable input prompt";
+                    clicked => { root.toggle-input(); menu.close(); }
+                }
+                if !root.is-group : MenuRowItem {
+                    label: root.is-repeat-mode ? "Disable repeat mode" : "Enable repeat mode";
+                    clicked => { root.toggle-repeat-mode(); menu.close(); }
+                }
+                MenuRowItem {
+                    label: "Duplicate";
+                    clicked => { root.duplicate(); menu.close(); }
+                }
+                MenuRowItem {
+                    label: "Export TOML...";
+                    clicked => { root.export-node(); menu.close(); }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: ThemeTokens.border-subtle;
+                }
+
+                MenuRowItem {
+                    label: "Delete";
+                    danger: true;
+                    clicked => { root.delete-node(); menu.close(); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,70 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> active-index: 0;
+    in property <length> item-height: 28px;
+    in property <bool> disabled: false;
+    callback selected(int);
+
+    opacity: root.disabled ? 0.45 : 1.0;
+    height: root.item-height + ThemeTokens.space-xs * 2;
+    background: ThemeTokens.bg-elevated;
+    border-radius: ThemeTokens.radius-md;
+    border-width: ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+    fs := FocusScope {
+        enabled: !root.disabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow && root.active-index > 0) {
+                root.active-index -= 1;
+                root.selected(root.active-index);
+                return accept;
+            }
+            if (event.text == Key.RightArrow && root.active-index < root.options.length - 1) {
+                root.active-index += 1;
+                root.selected(root.active-index);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding: ThemeTokens.space-xs;
+        spacing: ThemeTokens.space-xs;
+
+        for opt[idx] in root.options: Rectangle {
+            horizontal-stretch: 1;
+            height: root.item-height;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.active-index == idx
+                ? ThemeTokens.accent
+                : ((ta.has-hover && !root.disabled) ? ThemeTokens.bg-secondary : transparent);
+            animate background { duration: ThemeTokens.duration-normal; }
+
+            accessible-role: button;
+            accessible-label: opt;
+
+            Text {
+                text: opt;
+                color: root.active-index == idx ? ThemeTokens.accent-fg : ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.active-index == idx ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            ta := TouchArea {
+                enabled: !root.disabled;
+                mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
+                clicked => {
+                    fs.focus();
+                    root.active-index = idx;
+                    root.selected(idx);
+                }
+            }
+        }
+    }
+}
