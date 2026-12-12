@@ -1,0 +1,21 @@
+// Shared chord tree node model (re-exported by ChordTreeTab.slint).
+export struct TreeNodeItem {
+    key: string,
+    label: string,
+    action-type: string,
+    command: string,
+    icon: image,
+    is-group: bool,
+    expanded: bool,
+    visible: bool,
+    indent: int,
+    focus-app: bool,
+    has-duplicate-key: bool,
+    matches-filter: bool,
+    action-toml: string,
+    repeat-mode: bool,
+    input: bool,
+    ask: bool,
+    is-terminal: bool,
+    volume-step: string,
+}

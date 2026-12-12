@@ -1,0 +1,24 @@
+// Pinned "add" buttons shown below the chord tree.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+
+export component ChordTreeAddBar inherits HorizontalLayout {
+    callback add-action();
+    callback add-group();
+
+    spacing: ThemeTokens.space-sm;
+
+    ActionButton {
+        label: "+ Add action";
+        btn-width: 96px;
+        btn-height: ThemeTokens.control-height-md;
+        clicked => { root.add-action(); }
+    }
+
+    ActionButton {
+        label: "+ Add group";
+        btn-width: 96px;
+        btn-height: ThemeTokens.control-height-md;
+        clicked => { root.add-group(); }
+    }
+}

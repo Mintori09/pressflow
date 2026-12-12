@@ -1,0 +1,159 @@
+// Import chord snippet modal overlay.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+import { CustomDropdown } from "../../components/CustomDropdown.slint";
+
+export component ImportModal inherits Rectangle {
+    in-out property <string> import-toml-text: "";
+    in-out property <int> import-conflict-index: 0;
+    in property <string> import-error-text: "";
+    callback close-import-modal();
+    callback load-import-file();
+    callback apply-import-modal();
+
+    width: 100%;
+    height: 100%;
+    background: ThemeTokens.scrim;
+    init => { esc-scope.focus(); }
+
+    TouchArea {
+        clicked => { /* trap clicks */ }
+    }
+
+    esc-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-import-modal();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: 580px;
+            height: 440px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-lg;
+                spacing: ThemeTokens.space-md;
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    Text {
+                        text: "Import chord snippet";
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-lg;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    ActionButton {
+                        label: "×";
+                        accessible-name: "Close import dialog";
+                        btn-width: ThemeTokens.control-height-md;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.close-import-modal(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-md;
+                    height: 32px;
+
+                    ActionButton {
+                        label: "Load from file...";
+                        btn-width: 116px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.load-import-file(); }
+                    }
+
+                    Text {
+                        text: "Conflict strategy";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-md;
+                        vertical-alignment: center;
+                    }
+
+                    CustomDropdown {
+                        width: 150px;
+                        options: ["Skip duplicates", "Overwrite", "Auto-reassign key"];
+                        current-value: root.import-conflict-index == 1 ? "Overwrite" : (root.import-conflict-index == 2 ? "Auto-reassign key" : "Skip duplicates");
+                        selected(val) => {
+                            root.import-conflict-index = val == "Overwrite" ? 1 : (val == "Auto-reassign key" ? 2 : 0);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: ThemeTokens.radius-md;
+                    background: ThemeTokens.bg-elevated;
+                    border-width: import_input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: import_input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+                    if root.import-toml-text == "" : Text {
+                        x: ThemeTokens.space-sm;
+                        y: ThemeTokens.space-sm;
+                        width: parent.width - ThemeTokens.space-lg;
+                        text: "Paste TOML chord snippet here, or click 'Load from file...'";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                        wrap: word-wrap;
+                    }
+
+                    Flickable {
+                        x: ThemeTokens.space-sm;
+                        y: ThemeTokens.space-sm;
+                        width: parent.width - ThemeTokens.space-lg;
+                        height: parent.height - ThemeTokens.space-lg;
+                        content-height: Math.max(self.height, import_input.preferred-height + ThemeTokens.space-sm);
+
+                        import_input := TextInput {
+                            accessible-label: "Import chord snippet";
+                            width: parent.width;
+                            text <=> root.import-toml-text;
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-sm;
+                            single-line: false;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                if root.import-error-text != "" : Text {
+                    text: root.import-error-text;
+                    color: ThemeTokens.danger;
+                    font-size: ThemeTokens.font-sm;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    height: ThemeTokens.control-height-md;
+                    Rectangle { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: "Cancel";
+                        btn-width: 72px;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.close-import-modal(); }
+                    }
+                    ActionButton {
+                        label: "Import";
+                        variant: "primary";
+                        btn-width: 76px;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.apply-import-modal(); }
+                    }
+                }
+            }
+        }
+    }
+}
