@@ -1,0 +1,189 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export struct DesktopAppItem {
+    name: string,
+    exec: string,
+    icon: image,
+    is-terminal: bool,
+}
+
+export component AppPicker inherits Rectangle {
+    in property <[DesktopAppItem]> apps: [];
+    in-out property <string> current-value: "";
+    in-out property <image> current-icon;
+    in-out property <string> search-query: "";
+    in property <string> accessible-name: current-value != "" ? current-value : "Select application";
+    callback selected(string, string, image, bool);
+    callback search-changed(string);
+
+    height: 30px;
+    border-radius: ThemeTokens.radius-sm;
+    background: ta.has-hover ? ThemeTokens.bg-secondary : ThemeTokens.bg-primary;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+    animate background { duration: ThemeTokens.duration-normal; }
+
+    accessible-role: combobox;
+    accessible-label: root.accessible-name;
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                root.search-query = "";
+                root.search-changed("");
+                popup.show();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: ThemeTokens.space-sm;
+        padding-right: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        if root.current-icon.width > 0 : Image {
+            width: 16px;
+            height: 16px;
+            source: root.current-icon;
+            image-fit: contain;
+            y: 7px;
+        }
+
+        Text {
+            text: root.current-value == "" ? "Select application..." : root.current-value;
+            color: root.current-value == "" ? ThemeTokens.text-secondary : ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: "⌄";
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            fs.focus();
+            root.search-query = "";
+            root.search-changed("");
+            popup.show();
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + ThemeTokens.space-xs;
+        width: root.width;
+        height: 220px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        Rectangle {
+            border-radius: ThemeTokens.radius-md;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-xs;
+                spacing: ThemeTokens.space-xs;
+
+                // Search box
+                Rectangle {
+                    height: 28px;
+                    border-radius: ThemeTokens.radius-sm;
+                    background: ThemeTokens.bg-secondary;
+                    border-width: search-ti.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: search-ti.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+                    if root.search-query == "" : Text {
+                        x: ThemeTokens.space-sm;
+                        width: parent.width - ThemeTokens.space-lg;
+                        height: 100%;
+                        text: "Search applications...";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                        vertical-alignment: center;
+                    }
+
+                    search-ti := TextInput {
+                        accessible-label: "Search applications";
+                        x: ThemeTokens.space-sm;
+                        width: parent.width - ThemeTokens.space-lg;
+                        height: 100%;
+                        text <=> root.search-query;
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-sm;
+                        vertical-alignment: center;
+                        single-line: true;
+                        edited => { root.search-changed(self.text); }
+                    }
+                }
+
+                // Scrollable app list with icons
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: apps-col.preferred-height;
+
+                    apps-col := VerticalLayout {
+                        spacing: 2px;
+
+                        if root.apps.length == 0 : Text {
+                            height: 28px;
+                            text: "No matching applications";
+                            color: ThemeTokens.text-secondary;
+                            font-size: ThemeTokens.font-sm;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        for app in root.apps : Rectangle {
+                            height: 28px;
+                            border-radius: ThemeTokens.radius-sm;
+                            background: app-ta.has-hover ? ThemeTokens.accent : transparent;
+
+                            HorizontalLayout {
+                                padding-left: ThemeTokens.space-xs;
+                                padding-right: ThemeTokens.space-xs;
+                                spacing: ThemeTokens.space-sm;
+
+                                Image {
+                                    width: 16px;
+                                    height: 16px;
+                                    source: app.icon;
+                                    image-fit: contain;
+                                    y: 6px;
+                                }
+
+                                Text {
+                                    text: app.name;
+                                    color: app-ta.has-hover ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                                    font-size: ThemeTokens.font-sm;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+
+                            app-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.current-value = app.name;
+                                    root.current-icon = app.icon;
+                                    root.selected(app.name, app.exec, app.icon, app.is-terminal);
+                                    popup.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

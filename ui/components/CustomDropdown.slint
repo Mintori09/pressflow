@@ -1,0 +1,113 @@
+import { ScrollView } from "std-widgets.slint";
+import { ThemeTokens } from "../tokens.slint";
+
+export component CustomDropdown inherits Rectangle {
+    in property <[string]> options: [];
+    in-out property <string> current-value: "";
+    in property <string> accessible-name: current-value;
+    callback selected(string);
+
+    height: 30px;
+    border-radius: ThemeTokens.radius-sm;
+    background: ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+    animate background { duration: ThemeTokens.duration-normal; }
+
+    accessible-role: combobox;
+    accessible-label: root.accessible-name;
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                popup.show();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: ThemeTokens.space-sm;
+        padding-right: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        Text {
+            text: root.current-value;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-sm;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0;
+            overflow: elide;
+        }
+        Text {
+            text: "⌄";
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            fs.focus();
+            popup.show();
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + ThemeTokens.space-xs;
+        width: root.width;
+        height: min(root.options.length * 28px + ThemeTokens.space-xs * 2, 260px);
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: ThemeTokens.radius-md;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+            clip: true;
+
+            ScrollView {
+                width: 100%;
+                height: 100%;
+
+                VerticalLayout {
+                    padding: ThemeTokens.space-xs;
+                    spacing: 2px;
+
+                    for opt in root.options : Rectangle {
+                        height: 26px;
+                        border-radius: ThemeTokens.radius-sm;
+                        background: opt-ta.has-hover ? ThemeTokens.accent : (opt == root.current-value ? ThemeTokens.bg-secondary : transparent);
+
+                        Text {
+                            x: ThemeTokens.space-sm;
+                            width: parent.width - ThemeTokens.space-lg;
+                            text: opt;
+                            color: opt-ta.has-hover ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-sm;
+                            font-weight: opt == root.current-value ? 700 : 400;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+
+                        opt-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.current-value = opt;
+                                root.selected(opt);
+                                popup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

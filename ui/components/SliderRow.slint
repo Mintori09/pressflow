@@ -1,0 +1,83 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component SliderRow inherits VerticalLayout {
+    in property <string> label: "";
+    in-out property <float> value: 0.0;
+    in property <float> minimum: 0.0;
+    in property <float> maximum: 100.0;
+    in property <string> unit: "";
+    in property <bool> disabled: false;
+    callback changed(float);
+
+    opacity: root.disabled ? 0.45 : 1.0;
+    height: 32px;
+    spacing: ThemeTokens.space-xs;
+    accessible-role: slider;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        Text {
+            text: root.label;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-md;
+            font-weight: 600;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Text {
+            text: Math.round(root.value) + root.unit;
+            color: ThemeTokens.accent;
+            font-size: ThemeTokens.font-md;
+            font-weight: 600;
+        }
+    }
+
+    Rectangle {
+        height: 8px;
+        border-radius: ThemeTokens.radius-sm;
+        background: ThemeTokens.bg-secondary;
+        border-width: fs.has-focus ? ThemeTokens.focus-ring-width : 0px;
+        border-color: ThemeTokens.focus-ring;
+
+        fs := FocusScope {
+            enabled: !root.disabled;
+            key-pressed(event) => {
+                if (event.text == Key.LeftArrow) {
+                    root.value = max(root.minimum, root.value - max(1.0, (root.maximum - root.minimum) / 20.0));
+                    root.changed(root.value);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    root.value = min(root.maximum, root.value + max(1.0, (root.maximum - root.minimum) / 20.0));
+                    root.changed(root.value);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * clamp((root.value - root.minimum) / max(1.0, root.maximum - root.minimum), 0.0, 1.0);
+            height: 8px;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.accent;
+        }
+
+        TouchArea {
+            enabled: !root.disabled;
+            mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
+            moved => {
+                if (self.pressed) {
+                    root.value = root.minimum + clamp(self.mouse-x / parent.width, 0.0, 1.0) * (root.maximum - root.minimum);
+                    root.changed(root.value);
+                }
+            }
+            clicked => {
+                fs.focus();
+                root.value = root.minimum + clamp(self.mouse-x / parent.width, 0.0, 1.0) * (root.maximum - root.minimum);
+                root.changed(root.value);
+            }
+        }
+    }
+}

@@ -1,0 +1,201 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component AnchorGrid inherits Rectangle {
+    in-out property <string> selected-anchor: "bottom";
+    callback anchor-changed(string);
+
+    width: 112px;
+    height: 112px;
+    border-radius: ThemeTokens.radius-md;
+    background: ThemeTokens.bg-elevated;
+    border-width: ThemeTokens.border-width;
+    border-color: ThemeTokens.border-subtle;
+
+    GridLayout {
+        padding: ThemeTokens.space-xs;
+        spacing: ThemeTokens.space-xs;
+
+        // Row 0: TopLeft, Top, TopRight
+        cell_0 := Rectangle {
+            row: 0; col: 0;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "top-left" ? ThemeTokens.accent : (ta_0.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Top Left";
+            Text {
+                text: "↖";
+                color: root.selected-anchor == "top-left" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "top-left" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_0 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "top-left"; root.anchor-changed("top-left"); }
+            }
+        }
+
+        cell_1 := Rectangle {
+            row: 0; col: 1;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "top" ? ThemeTokens.accent : (ta_1.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Top Center";
+            Text {
+                text: "↑";
+                color: root.selected-anchor == "top" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "top" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_1 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "top"; root.anchor-changed("top"); }
+            }
+        }
+
+        cell_2 := Rectangle {
+            row: 0; col: 2;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "top-right" ? ThemeTokens.accent : (ta_2.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Top Right";
+            Text {
+                text: "↗";
+                color: root.selected-anchor == "top-right" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "top-right" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_2 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "top-right"; root.anchor-changed("top-right"); }
+            }
+        }
+
+        // Row 1: Left, Center, Right
+        cell_3 := Rectangle {
+            row: 1; col: 0;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "left" ? ThemeTokens.accent : (ta_3.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Center Left";
+            Text {
+                text: "←";
+                color: root.selected-anchor == "left" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "left" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_3 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "left"; root.anchor-changed("left"); }
+            }
+        }
+
+        cell_4 := Rectangle {
+            row: 1; col: 1;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "center" ? ThemeTokens.accent : (ta_4.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Center";
+            Text {
+                text: "•";
+                color: root.selected-anchor == "center" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "center" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_4 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "center"; root.anchor-changed("center"); }
+            }
+        }
+
+        cell_5 := Rectangle {
+            row: 1; col: 2;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "right" ? ThemeTokens.accent : (ta_5.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Center Right";
+            Text {
+                text: "→";
+                color: root.selected-anchor == "right" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "right" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_5 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "right"; root.anchor-changed("right"); }
+            }
+        }
+
+        // Row 2: BottomLeft, Bottom, BottomRight
+        cell_6 := Rectangle {
+            row: 2; col: 0;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "bottom-left" ? ThemeTokens.accent : (ta_6.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Bottom Left";
+            Text {
+                text: "↙";
+                color: root.selected-anchor == "bottom-left" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "bottom-left" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_6 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "bottom-left"; root.anchor-changed("bottom-left"); }
+            }
+        }
+
+        cell_7 := Rectangle {
+            row: 2; col: 1;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: (root.selected-anchor == "bottom" || root.selected-anchor == "") ? ThemeTokens.accent : (ta_7.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Bottom Center";
+            Text {
+                text: "↓";
+                color: (root.selected-anchor == "bottom" || root.selected-anchor == "") ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: (root.selected-anchor == "bottom" || root.selected-anchor == "") ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_7 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "bottom"; root.anchor-changed("bottom"); }
+            }
+        }
+
+        cell_8 := Rectangle {
+            row: 2; col: 2;
+            width: 30px; height: 30px;
+            border-radius: ThemeTokens.radius-sm;
+            background: root.selected-anchor == "bottom-right" ? ThemeTokens.accent : (ta_8.has-hover ? ThemeTokens.bg-secondary : transparent);
+            accessible-role: button;
+            accessible-label: "Bottom Right";
+            Text {
+                text: "↘";
+                color: root.selected-anchor == "bottom-right" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: root.selected-anchor == "bottom-right" ? 700 : 500;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            ta_8 := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.selected-anchor = "bottom-right"; root.anchor-changed("bottom-right"); }
+            }
+        }
+    }
+}

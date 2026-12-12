@@ -1,0 +1,63 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component ToggleSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> label: "";
+    callback toggled(bool);
+
+    height: 28px;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.checked;
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        spacing: ThemeTokens.space-md;
+        alignment: start;
+
+        Rectangle {
+            width: 44px;
+            height: 24px;
+            border-radius: ThemeTokens.radius-lg;
+            background: root.checked ? ThemeTokens.accent : ThemeTokens.bg-secondary;
+            border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: fs.has-focus ? ThemeTokens.focus-ring : (root.checked ? ThemeTokens.accent : ThemeTokens.border-subtle);
+
+            Rectangle {
+                x: root.checked ? (parent.width - self.width - 3px) : 3px;
+                y: (parent.height - self.height) / 2;
+                width: 18px;
+                height: 18px;
+                border-radius: self.height / 2;
+                background: root.checked ? ThemeTokens.accent-fg : ThemeTokens.text-secondary;
+                animate x { duration: ThemeTokens.duration-normal; easing: ease-out; }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    fs.focus();
+                    root.checked = !root.checked;
+                    root.toggled(root.checked);
+                }
+            }
+        }
+
+        if root.label != "" : Text {
+            text: root.label;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-md;
+            vertical-alignment: center;
+        }
+    }
+}

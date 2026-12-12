@@ -1,0 +1,40 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component KeycapBadge inherits Rectangle {
+    in property <string> key-char: "";
+    in property <bool> active: false;
+
+    width: Math.max(28px, keycap-label.preferred-width + 12px);
+    height: 28px;
+
+    // Tactile bevel base
+    Rectangle {
+        x: 0px;
+        y: 2px;
+        width: root.width;
+        height: 26px;
+        border-radius: ThemeTokens.radius-sm;
+        background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bevel;
+    }
+
+    // Top cap (indents 1px when active)
+    Rectangle {
+        x: 0px;
+        y: root.active ? 2px : 0px;
+        width: root.width;
+        height: 25px;
+        border-radius: ThemeTokens.radius-sm;
+        background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bg;
+        border-width: 1px;
+        border-color: root.active ? ThemeTokens.accent : ThemeTokens.border-subtle;
+
+        keycap-label := Text {
+            text: root.key-char == " " ? "␣" : root.key-char;
+            color: root.active ? ThemeTokens.accent-fg : ThemeTokens.keycap-fg;
+            font-size: ThemeTokens.font-md;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
