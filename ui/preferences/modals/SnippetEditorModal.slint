@@ -1,0 +1,158 @@
+// Snippet editor modal overlay.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+import { CustomDropdown } from "../../components/CustomDropdown.slint";
+import { ToggleSwitch } from "../../components/ToggleSwitch.slint";
+
+export component SnippetEditorModal inherits Rectangle {
+    in property <string> snippet-editor-label: "";
+    in-out property <string> snippet-editor-text: "";
+    in-out property <int> snippet-mode-index: 0;
+    in-out property <int> snippet-paste-index: 0;
+    in-out property <bool> snippet-preserve-clipboard: true;
+    callback close-snippet-editor();
+    callback apply-snippet-editor();
+
+    width: 100%;
+    height: 100%;
+    background: ThemeTokens.scrim;
+    init => { esc-scope.focus(); }
+
+    TouchArea {
+        clicked => { /* trap clicks */ }
+    }
+
+    esc-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-snippet-editor();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: 560px;
+            height: 420px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-lg;
+                spacing: ThemeTokens.space-md;
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    Text {
+                        text: root.snippet-editor-label != ""
+                            ? ("Snippet: " + root.snippet-editor-label)
+                            : "Edit snippet";
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-lg;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    ActionButton {
+                        label: "×";
+                        accessible-name: "Close snippet editor";
+                        btn-width: ThemeTokens.control-height-md;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.close-snippet-editor(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-md;
+                    height: 32px;
+
+                    Text {
+                        text: "Mode";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-md;
+                        vertical-alignment: center;
+                    }
+                    CustomDropdown {
+                        width: 140px;
+                        options: ["Auto", "Clipboard paste", "Type direct"];
+                        current-value: root.snippet-mode-index == 1 ? "Clipboard paste" : (root.snippet-mode-index == 2 ? "Type direct" : "Auto");
+                        selected(val) => {
+                            root.snippet-mode-index = val == "Clipboard paste" ? 1 : (val == "Type direct" ? 2 : 0);
+                        }
+                    }
+
+                    Text {
+                        text: "Paste";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-md;
+                        vertical-alignment: center;
+                    }
+                    CustomDropdown {
+                        width: 130px;
+                        options: ["Auto", "Ctrl+V", "Ctrl+Shift+V", "Shift+Insert"];
+                        current-value: root.snippet-paste-index == 1 ? "Ctrl+V" : (root.snippet-paste-index == 2 ? "Ctrl+Shift+V" : (root.snippet-paste-index == 3 ? "Shift+Insert" : "Auto"));
+                        selected(val) => {
+                            root.snippet-paste-index = val == "Ctrl+V" ? 1 : (val == "Ctrl+Shift+V" ? 2 : (val == "Shift+Insert" ? 3 : 0));
+                        }
+                    }
+                }
+
+                ToggleSwitch {
+                    label: "Preserve clipboard";
+                    checked <=> root.snippet-preserve-clipboard;
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: ThemeTokens.radius-md;
+                    background: ThemeTokens.bg-elevated;
+                    border-width: snippet_input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: snippet_input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+                    Flickable {
+                        x: ThemeTokens.space-sm;
+                        y: ThemeTokens.space-sm;
+                        width: parent.width - 16px;
+                        height: parent.height - 16px;
+                        content-height: Math.max(self.height, snippet_input.preferred-height + ThemeTokens.space-sm);
+
+                        snippet_input := TextInput {
+                            accessible-label: "Chord snippet";
+                            width: parent.width;
+                            text <=> root.snippet-editor-text;
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-md;
+                            single-line: false;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    height: ThemeTokens.control-height-md;
+                    Rectangle { horizontal-stretch: 1; }
+                    ActionButton {
+                        label: "Cancel";
+                        btn-width: 72px;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.close-snippet-editor(); }
+                    }
+                    ActionButton {
+                        label: "Apply";
+                        variant: "primary";
+                        btn-width: 76px;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.apply-snippet-editor(); }
+                    }
+                }
+            }
+        }
+    }
+}

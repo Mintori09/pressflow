@@ -1,0 +1,816 @@
+// A single editable chord tree row (key, type, label, target, overflow menu).
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+import { CustomDropdown } from "../../components/CustomDropdown.slint";
+import { AppPicker, DesktopAppItem } from "../../components/AppPicker.slint";
+import { SegmentedControl } from "../../components/SegmentedControl.slint";
+import { RowOverflowMenu } from "../../components/RowOverflowMenu.slint";
+import { TreeNodeItem } from "TreeNodeItem.slint";
+
+export component ChordTreeRow inherits Rectangle {
+    in property <TreeNodeItem> node;
+    in property <int> idx: 0;
+    in property <[DesktopAppItem]> desktop-apps: [];
+    in property <[string]> action-type-options: [];
+    pure callback plugin-action-options(string) -> [string];
+    in property <string> search-query: "";
+    in property <int> drag-src-end: -1;
+    in property <int> drop-into-idx: -1;
+    in property <length> layout-origin-x: 0px;
+    in property <length> layout-origin-y: 0px;
+    in-out property <bool> drag-active: false;
+    in-out property <int> drag-src-idx: -1;
+    in-out property <int> recording-key-idx: -1;
+    in-out property <length> drag-pointer-x: 0px;
+    in-out property <length> drag-pointer-y: 0px;
+    in-out property <string> drag-preview-key: "";
+    in-out property <string> drag-preview-label: "";
+    callback update-key(int, string);
+    callback set-type(int, string);
+    callback browse-path(int, bool);
+    callback toggle-focus-app(int);
+    callback toggle-repeat-mode(int);
+    callback toggle-input(int);
+    callback toggle-ask(int);
+    callback toggle-terminal(int);
+    callback update-label(int, string);
+    callback update-command(int, string);
+    callback update-volume-step(int, string);
+    callback select-app(int, string, string, image, bool);
+    callback filter-apps(string);
+    callback toggle-expand(int);
+    callback delete-node(int);
+    callback add-child-action(int);
+    callback add-child-group(int);
+    callback duplicate-node(int);
+    callback export-node(int);
+    callback open-snippet-editor(int);
+    callback open-file-app-picker(int);
+    callback drag-move(int, length, length);
+    callback drag-drop(int, length, length);
+    callback drag-cancel();
+
+    height: (node.visible && node.matches-filter) ? ThemeTokens.row-height : 0px;
+    visible: node.visible && node.matches-filter;
+    clip: true;
+    border-radius: ThemeTokens.radius-sm;
+    background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent.with-alpha(0.14) : transparent;
+    border-width: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.focus-ring-width : 0px;
+    border-color: ThemeTokens.accent;
+    opacity: (root.drag-active && idx >= root.drag-src-idx && idx < root.drag-src-end) ? 0.4 : 1.0;
+
+    HorizontalLayout {
+        y: ThemeTokens.space-3xs;
+        width: 100%;
+        height: ThemeTokens.control-height-lg;
+        spacing: ThemeTokens.space-2xs;
+
+        // Column 1: Fixed 140px Key Column (Indent + Drag Handle + Keycap)
+        Rectangle {
+            width: 140px;
+            height: 100%;
+            clip: true;
+
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                spacing: ThemeTokens.space-2xs;
+
+                if node.indent > 0 : Rectangle {
+                    width: node.indent * 20px - ThemeTokens.space-2xs;
+                    height: 100%;
+                    Rectangle {
+                        x: (node.indent - 1) * 20px + 14px;
+                        width: ThemeTokens.divider-width;
+                        height: 100%;
+                        background: ThemeTokens.border-subtle;
+                    }
+                }
+
+                // Drag handle (hold and drag to reorder or nest)
+                drag-handle := Rectangle {
+                    width: ThemeTokens.icon-size-sm;
+                    height: ThemeTokens.control-height-md;
+                    border-radius: ThemeTokens.radius-sm;
+                    opacity: root.search-query == "" ? 1.0 : 0.3;
+                    background: (handle-ta.has-hover && root.search-query == "") || (root.drag-active && root.drag-src-idx == idx)
+                        ? ThemeTokens.bg-secondary
+                        : transparent;
+                    accessible-role: button;
+                    accessible-label: "Drag to reorder";
+                    accessible-enabled: root.search-query == "";
+
+                    // 2x3 grip dots
+                    for row_dot in [0, 1, 2] : Rectangle {
+                        x: 5px;
+                        y: 9px + row_dot * 4px;
+                        width: ThemeTokens.space-3xs;
+                        height: ThemeTokens.space-3xs;
+                        border-radius: self.height / 2;
+                        background: ThemeTokens.text-secondary;
+                    }
+                    for row_dot in [0, 1, 2] : Rectangle {
+                        x: 9px;
+                        y: 9px + row_dot * 4px;
+                        width: ThemeTokens.space-3xs;
+                        height: ThemeTokens.space-3xs;
+                        border-radius: self.height / 2;
+                        background: ThemeTokens.text-secondary;
+                    }
+
+                    handle-ta := TouchArea {
+                        enabled: root.search-query == "";
+                        mouse-cursor: !self.enabled ? default : (root.drag-active && root.drag-src-idx == idx ? grabbing : grab);
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                root.drag-src-idx = idx;
+                                root.drag-active = true;
+                                root.drag-preview-key = (node.key == " " || node.key == "<Space>") ? "␣" : node.key;
+                                root.drag-preview-label = node.label;
+                                root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
+                                root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                root.drag-move(idx, root.drag-pointer-x, root.drag-pointer-y);
+                            } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) {
+                                if (root.drag-active) {
+                                    root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
+                                    root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                    root.drag-active = false;
+                                    root.drag-drop(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                                }
+                            } else if (ev.kind == PointerEventKind.cancel) {
+                                root.drag-active = false;
+                                root.drag-cancel();
+                            }
+                        }
+                        moved => {
+                            if (root.drag-active) {
+                                root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
+                                root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                            }
+                        }
+                    }
+                }
+
+                // [Key] inline key-listener + right-click manual notation input
+                keycap := Rectangle {
+                    property <bool> listening: false;
+                    property <bool> manual-editing: false;
+                    width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + 12px);
+                    border-radius: ThemeTokens.radius-sm;
+                    background: node.has-duplicate-key ? ThemeTokens.danger.with-alpha(0.18) : (listening || manual-editing ? ThemeTokens.accent.with-alpha(0.15) : ThemeTokens.keycap-bg);
+                    border-width: listening || manual-editing || fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: node.has-duplicate-key ? ThemeTokens.danger : (listening || manual-editing || fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle);
+                    accessible-role: button;
+                    accessible-label: "Left-click to record, right-click to type notation. Chord key " + ((node.key == " " || node.key == "<Space>") ? "Space" : node.key);
+
+                    key-text := Text {
+                        visible: !keycap.manual-editing;
+                        text: keycap.listening ? "..." : ((node.key == " " || node.key == "<Space>") ? "␣" : node.key);
+                        color: keycap.listening ? ThemeTokens.accent : ThemeTokens.keycap-fg;
+                        font-size: ThemeTokens.font-md;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    TouchArea {
+                        enabled: !keycap.manual-editing;
+                        mouse-cursor: pointer;
+                        clicked => {
+                            keycap.listening = true;
+                            fs.focus();
+                        }
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                                keycap.listening = false;
+                                keycap.manual-editing = true;
+                            }
+                        }
+                    }
+
+                    if keycap.manual-editing : key-manual-input := TextInput {
+                        accessible-label: "Key";
+                        width: parent.width - ThemeTokens.space-sm;
+                        x: ThemeTokens.space-xs;
+                        text: node.key;
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-sm;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        single-line: true;
+                        init => {
+                            self.focus();
+                        }
+                        changed has-focus => {
+                            if (!self.has-focus) {
+                                keycap.manual-editing = false;
+                            }
+                        }
+                        accepted => {
+                            root.update-key(idx, self.text);
+                            keycap.manual-editing = false;
+                        }
+                        key-pressed(ev) => {
+                            if (ev.text == Key.Escape) {
+                                keycap.manual-editing = false;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+
+                    fs := FocusScope {
+                        focus-changed-event => {
+                            if (!self.has-focus) {
+                                keycap.listening = false;
+                            }
+                        }
+                        key-pressed(event) => {
+                            if (keycap.listening) {
+                                if (event.text == Key.Control || event.text == Key.ControlR || event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR || event.text == Key.CapsLock || event.text == "") {
+                                    return accept;
+                                }
+                                if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
+                                    keycap.listening = false;
+                                    return accept;
+                                }
+                                if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta ||
+                                    event.text == Key.Return || event.text == Key.Tab || event.text == Key.Backtab || event.text == Key.Backspace || event.text == Key.Delete ||
+                                    event.text == Key.Escape || event.text == Key.Space || event.text == " " ||
+                                    event.text == Key.Home || event.text == Key.End || event.text == Key.PageUp || event.text == Key.PageDown || event.text == Key.Insert ||
+                                    event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.LeftArrow || event.text == Key.RightArrow ||
+                                    event.text == Key.F1 || event.text == Key.F2 || event.text == Key.F3 || event.text == Key.F4 ||
+                                    event.text == Key.F5 || event.text == Key.F6 || event.text == Key.F7 || event.text == Key.F8 ||
+                                    event.text == Key.F9 || event.text == Key.F10 || event.text == Key.F11 || event.text == Key.F12 ||
+                                    event.text == Key.F13 || event.text == Key.F14 || event.text == Key.F15 || event.text == Key.F16 ||
+                                    event.text == Key.F17 || event.text == Key.F18 || event.text == Key.F19 || event.text == Key.F20 ||
+                                    event.text == Key.F21 || event.text == Key.F22 || event.text == Key.F23 || event.text == Key.F24) {
+                                    root.update-key(idx,
+                                        "<" +
+                                        (event.modifiers.control ? "C-" : "") +
+                                        (event.modifiers.alt ? "A-" : "") +
+                                        ((event.modifiers.shift || event.text == Key.Backtab) ? "S-" : "") +
+                                        (event.modifiers.meta ? "D-" : "") +
+                                        (event.text == Key.Return ? "CR" :
+                                         (event.text == Key.Tab || event.text == Key.Backtab) ? "Tab" :
+                                         event.text == Key.Backspace ? "BS" :
+                                         event.text == Key.Delete ? "Del" :
+                                         event.text == Key.Escape ? "Esc" :
+                                         event.text == Key.Space || event.text == " " ? "Space" :
+                                         event.text == Key.Home ? "Home" :
+                                         event.text == Key.End ? "End" :
+                                         event.text == Key.PageUp ? "PageUp" :
+                                         event.text == Key.PageDown ? "PageDown" :
+                                         event.text == Key.Insert ? "Insert" :
+                                         event.text == Key.UpArrow ? "Up" :
+                                         event.text == Key.DownArrow ? "Down" :
+                                         event.text == Key.LeftArrow ? "Left" :
+                                         event.text == Key.RightArrow ? "Right" :
+                                         event.text == Key.F1 ? "F1" : event.text == Key.F2 ? "F2" :
+                                         event.text == Key.F3 ? "F3" : event.text == Key.F4 ? "F4" :
+                                         event.text == Key.F5 ? "F5" : event.text == Key.F6 ? "F6" :
+                                         event.text == Key.F7 ? "F7" : event.text == Key.F8 ? "F8" :
+                                         event.text == Key.F9 ? "F9" : event.text == Key.F10 ? "F10" :
+                                         event.text == Key.F11 ? "F11" : event.text == Key.F12 ? "F12" :
+                                         event.text == Key.F13 ? "F13" : event.text == Key.F14 ? "F14" :
+                                         event.text == Key.F15 ? "F15" : event.text == Key.F16 ? "F16" :
+                                         event.text == Key.F17 ? "F17" : event.text == Key.F18 ? "F18" :
+                                         event.text == Key.F19 ? "F19" : event.text == Key.F20 ? "F20" :
+                                         event.text == Key.F21 ? "F21" : event.text == Key.F22 ? "F22" :
+                                         event.text == Key.F23 ? "F23" : event.text == Key.F24 ? "F24" :
+                                         event.text) + ">"
+                                    );
+                                } else {
+                                    root.update-key(idx, event.text);
+                                }
+                                keycap.listening = false;
+                                return accept;
+                            } else if (event.text == Key.Return || event.text == Key.Space) {
+                                keycap.listening = true;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Column 2: Fixed 116px Type Column (Group expand pill OR Action Type dropdown)
+        if node.is-group : Rectangle {
+            width: 116px;
+            border-radius: ThemeTokens.radius-sm;
+            background: chev-ta.has-hover ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.accent.with-alpha(0.10);
+            border-width: chev-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: chev-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.accent.with-alpha(0.28);
+            accessible-role: button;
+            accessible-label: node.expanded ? "Collapse group" : "Expand group";
+            chev-fs := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == Key.Return || event.text == Key.Space) {
+                        root.toggle-expand(idx);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-sm;
+                padding-right: ThemeTokens.space-sm;
+                spacing: ThemeTokens.space-xs;
+
+                Text {
+                    width: 14px;
+                    text: node.expanded ? "▾" : "▸";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-lg;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Group";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            chev-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    chev-fs.focus();
+                    root.toggle-expand(idx);
+                }
+            }
+        }
+
+        if !node.is-group : CustomDropdown {
+            width: 116px;
+            options: root.action-type-options;
+            current-value: node.action-type;
+            selected(val) => { root.set-type(idx, val); }
+        }
+
+        // Column 3: Fixed 180px Label Column (uniform for Group and all Actions)
+        Rectangle {
+            width: 180px;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.bg-primary;
+            border-width: label-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: label-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+            if node.label == "" : Text {
+                text: node.is-group ? "Group name..." : "Label (auto)";
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+                x: ThemeTokens.space-sm;
+                width: parent.width - ThemeTokens.space-lg;
+            }
+
+            label-input := TextInput {
+                accessible-label: "Label";
+                text: node.label;
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-sm;
+                font-weight: node.is-group ? 600 : 400;
+                vertical-alignment: center;
+                single-line: true;
+                x: ThemeTokens.space-sm;
+                width: parent.width - ThemeTokens.space-lg;
+                edited => {
+                    if (node.is-group) {
+                        root.update-command(idx, self.text);
+                    } else {
+                        root.update-label(idx, self.text);
+                    }
+                }
+            }
+        }
+
+        // Column 4: Flex Target / Details Column
+        if node.is-group : Rectangle {
+            horizontal-stretch: 1;
+            Text {
+                x: ThemeTokens.space-sm;
+                width: parent.width - ThemeTokens.space-lg;
+                height: 100%;
+                text: "Group";
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+
+        if !node.is-group && node.action-type == "Application" : HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: ThemeTokens.space-2xs;
+
+            AppPicker {
+                horizontal-stretch: 1;
+                apps: root.desktop-apps;
+                current-value: node.label != "" ? node.label : node.command;
+                current-icon: node.icon;
+                search-changed(q) => { root.filter-apps(q); }
+                selected(name, exec, ico, is-term) => { root.select-app(idx, name, exec, ico, is-term); }
+            }
+
+            Rectangle {
+                width: 56px;
+                height: ThemeTokens.control-height-md;
+                border-radius: ThemeTokens.radius-sm;
+                background: node.is-terminal ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
+                border-width: ThemeTokens.border-width;
+                border-color: node.is-terminal ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
+                accessible-role: button;
+                accessible-label: node.is-terminal ? "Disable terminal launch" : "Enable terminal launch";
+
+                Text {
+                    text: "Term";
+                    color: node.is-terminal ? ThemeTokens.accent : ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-terminal(idx); }
+                }
+            }
+
+            SegmentedControl {
+                width: 88px;
+                item-height: 20px;
+                options: ["New", "Focus"];
+                active-index: node.focus-app ? 1 : 0;
+                selected(sel) => {
+                    if ((sel == 1) != node.focus-app) {
+                        root.toggle-focus-app(idx);
+                    }
+                }
+            }
+        }
+
+        if !node.is-group && node.action-type == "Media" : CustomDropdown {
+            horizontal-stretch: 1;
+            options: ["play_pause", "play", "pause", "next", "previous", "stop", "mute"];
+            current-value: node.command != "" ? node.command : "play_pause";
+            selected(val) => { root.update-command(idx, val); }
+        }
+
+        if !node.is-group && node.action-type == "Volume" : HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: ThemeTokens.space-2xs;
+
+            CustomDropdown {
+                horizontal-stretch: 1;
+                options: ["up", "down", "toggle_mute", "mute", "unmute", "set"];
+                current-value: node.command != "" ? node.command : "toggle_mute";
+                selected(val) => { root.update-command(idx, val); }
+            }
+
+            if node.command == "up" || node.command == "down" || node.command == "set" : Rectangle {
+                width: 48px;
+                border-radius: ThemeTokens.radius-sm;
+                background: ThemeTokens.bg-primary;
+                border-width: vol-step.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                border-color: vol-step.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+                vol-step := TextInput {
+                    x: ThemeTokens.space-3xs;
+                    width: parent.width - ThemeTokens.space-2xs;
+                    height: 100%;
+                    accessible-label: "Volume step percent";
+                    text: node.volume-step;
+                    color: ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-sm;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.update-volume-step(idx, self.text); }
+                }
+            }
+        }
+
+        if !node.is-group && node.action-type == "WM" : CustomDropdown {
+            horizontal-stretch: 1;
+            options: [
+                "focus_left", "focus_right", "focus_up", "focus_down",
+                "move_left", "move_right", "move_up", "move_down",
+                "resize_grow_width", "resize_shrink_width", "resize_grow_height", "resize_shrink_height",
+                "toggle_floating", "toggle_fullscreen",
+                "move_next_desktop", "move_prev_desktop", "move_last_desktop", "move_to_desktop",
+                "move_next_desktop_silent", "move_prev_desktop_silent", "move_to_desktop_silent",
+                "switch_next_desktop", "switch_prev_desktop", "switch_last_desktop", "switch_to_desktop",
+                "move_next_monitor", "move_prev_monitor"
+            ];
+            current-value: node.command != "" ? node.command : "focus_left";
+            selected(val) => { root.update-command(idx, val); }
+        }
+
+        if !node.is-group && root.plugin-action-options(node.action-type).length > 0 : CustomDropdown {
+            horizontal-stretch: 1;
+            options: root.plugin-action-options(node.action-type);
+            current-value: node.command;
+            selected(val) => { root.update-command(idx, val); }
+        }
+
+        if !node.is-group && node.action-type != "Application" && node.action-type != "Media" && node.action-type != "Volume" && node.action-type != "WM" && root.plugin-action-options(node.action-type).length == 0 : HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: ThemeTokens.space-2xs;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: ThemeTokens.radius-sm;
+                background: ThemeTokens.bg-primary;
+                border-width: cmd-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                border-color: cmd-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+                if node.command == "" : Text {
+                    text: node.action-type == "URL" ? "https://..." :
+                          node.action-type == "File" ? "/path/to/file" :
+                          node.action-type == "Folder" ? "/path/to/folder" :
+                          node.action-type == "Key" ? "Ctrl+Shift+B" :
+                          node.action-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-sm;
+                    vertical-alignment: center;
+                    x: ThemeTokens.space-sm;
+                    width: parent.width - ThemeTokens.space-lg;
+                }
+
+                cmd-input := TextInput {
+                    accessible-label: "Command";
+                    text: node.command;
+                    color: ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-sm;
+                    vertical-alignment: center;
+                    single-line: true;
+                    x: ThemeTokens.space-sm;
+                    width: parent.width - ThemeTokens.space-lg;
+                    edited => {
+                        if (node.action-type == "Command" && (self.text.starts-with("http://") || self.text.starts-with("https://"))) {
+                            root.set-type(idx, "URL");
+                        }
+                        root.update-command(idx, self.text);
+                    }
+                }
+            }
+
+            if node.action-type == "Command" : Rectangle {
+                width: 56px;
+                height: ThemeTokens.control-height-md;
+                border-radius: ThemeTokens.radius-sm;
+                background: node.is-terminal ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
+                border-width: ThemeTokens.border-width;
+                border-color: node.is-terminal ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
+                accessible-role: button;
+                accessible-label: node.is-terminal ? "Disable terminal launch" : "Enable terminal launch";
+
+                Text {
+                    text: "Term";
+                    color: node.is-terminal ? ThemeTokens.accent : ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-terminal(idx); }
+                }
+            }
+
+            if node.action-type == "Key" : Rectangle {
+                width: 60px;
+                border-radius: ThemeTokens.radius-sm;
+                background: root.recording-key-idx == idx ? ThemeTokens.accent : (rec-ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-primary);
+                border-width: rec-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                border-color: rec-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+                accessible-role: button;
+                accessible-label: root.recording-key-idx == idx ? "Press shortcut keys" : "Record key combo";
+
+                rec-fs := FocusScope {
+                    key-pressed(event) => {
+                        if (root.recording-key-idx != idx) {
+                            return reject;
+                        }
+                        if (event.text == Key.Control || event.text == Key.ControlR || event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR || event.text == Key.CapsLock || event.text == "") {
+                            return accept;
+                        }
+                        if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
+                            root.recording-key-idx = -1;
+                            return accept;
+                        }
+                        root.update-command(idx,
+                            (event.modifiers.control ? "Ctrl+" : "") +
+                            (event.modifiers.alt ? "Alt+" : "") +
+                            (event.modifiers.shift ? "Shift+" : "") +
+                            (event.modifiers.meta ? "Super+" : "") +
+                            (event.text == Key.Return ? "Return" :
+                             event.text == Key.Tab ? "Tab" :
+                             event.text == Key.Backspace ? "BackSpace" :
+                             event.text == Key.Delete ? "Delete" :
+                             event.text == Key.Space || event.text == " " ? "Space" :
+                             event.text == Key.UpArrow ? "Up" :
+                             event.text == Key.DownArrow ? "Down" :
+                             event.text == Key.LeftArrow ? "Left" :
+                             event.text == Key.RightArrow ? "Right" :
+                             event.text == Key.Home ? "Home" :
+                             event.text == Key.End ? "End" :
+                             event.text == Key.PageUp ? "PageUp" :
+                             event.text == Key.PageDown ? "PageDown" :
+                             event.text == Key.Insert ? "Insert" :
+                             event.text == Key.Escape ? "Escape" :
+                             event.text == Key.F1 ? "F1" : event.text == Key.F2 ? "F2" :
+                             event.text == Key.F3 ? "F3" : event.text == Key.F4 ? "F4" :
+                             event.text == Key.F5 ? "F5" : event.text == Key.F6 ? "F6" :
+                             event.text == Key.F7 ? "F7" : event.text == Key.F8 ? "F8" :
+                             event.text == Key.F9 ? "F9" : event.text == Key.F10 ? "F10" :
+                             event.text == Key.F11 ? "F11" : event.text == Key.F12 ? "F12" :
+                             event.text)
+                        );
+                        root.recording-key-idx = -1;
+                        return accept;
+                    }
+                }
+
+                Text {
+                    text: root.recording-key-idx == idx ? "Press..." : "Record";
+                    color: root.recording-key-idx == idx ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-sm;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                rec-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.recording-key-idx = idx;
+                        rec-fs.focus();
+                    }
+                }
+            }
+
+            if node.action-type == "Snippet" : ActionButton {
+                label: "Edit...";
+                accessible-name: "Edit snippet in modal";
+                btn-width: 54px;
+                btn-height: ThemeTokens.control-height-md;
+                clicked => { root.open-snippet-editor(idx); }
+            }
+
+            if node.action-type == "File" || node.action-type == "Folder" : ActionButton {
+                label: "App...";
+                accessible-name: "Choose application to open with";
+                btn-width: 52px;
+                btn-height: ThemeTokens.control-height-md;
+                clicked => { root.open-file-app-picker(idx); }
+            }
+
+            if node.action-type == "File" || node.action-type == "Folder" : ActionButton {
+                label: "Browse...";
+                accessible-name: "Browse file or folder";
+                btn-width: 64px;
+                btn-height: ThemeTokens.control-height-md;
+                clicked => { root.browse-path(idx, node.action-type == "Folder"); }
+            }
+        }
+
+        if node.ask : Rectangle {
+            height: ThemeTokens.control-height-md;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.accent.with-alpha(0.18);
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.accent.with-alpha(0.4);
+            accessible-role: button;
+            accessible-label: "Remove ask confirmation";
+
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-sm;
+                padding-right: ThemeTokens.space-sm;
+                spacing: ThemeTokens.space-xs;
+
+                Text {
+                    text: "Ask";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "×";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.toggle-ask(idx);
+                }
+            }
+        }
+
+        if node.input : Rectangle {
+            height: ThemeTokens.control-height-md;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.accent.with-alpha(0.18);
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.accent.with-alpha(0.4);
+            accessible-role: button;
+            accessible-label: "Remove input prompt";
+
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-sm;
+                padding-right: ThemeTokens.space-sm;
+                spacing: ThemeTokens.space-xs;
+
+                Text {
+                    text: "Input";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "×";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.toggle-input(idx);
+                }
+            }
+        }
+
+        if node.repeat-mode : Rectangle {
+            height: ThemeTokens.control-height-md;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.accent.with-alpha(0.18);
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.accent.with-alpha(0.4);
+            accessible-role: button;
+            accessible-label: "Remove repeat mode";
+
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-sm;
+                padding-right: ThemeTokens.space-sm;
+                spacing: ThemeTokens.space-xs;
+
+                Text {
+                    text: "Repeat";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "×";
+                    color: ThemeTokens.accent;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.toggle-repeat-mode(idx);
+                }
+            }
+        }
+
+        // Column 5: Fixed 28px Row overflow menu
+        RowOverflowMenu {
+            is-group: node.is-group;
+            is-input: node.input;
+            is-ask: node.ask;
+            is-repeat-mode: node.repeat-mode;
+            add-child-action => { root.add-child-action(idx); }
+            add-child-group => { root.add-child-group(idx); }
+            toggle-input => { root.toggle-input(idx); }
+            toggle-ask => { root.toggle-ask(idx); }
+            toggle-repeat-mode => { root.toggle-repeat-mode(idx); }
+            duplicate => { root.duplicate-node(idx); }
+            export-node => { root.export-node(idx); }
+            delete-node => { root.delete-node(idx); }
+        }
+    }
+}

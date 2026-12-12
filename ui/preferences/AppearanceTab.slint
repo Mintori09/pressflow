@@ -1,0 +1,214 @@
+import { ThemeTokens } from "../tokens.slint";
+import { SliderRow } from "../components/SliderRow.slint";
+import { SegmentedControl } from "../components/SegmentedControl.slint";
+import { AnchorGrid } from "../components/AnchorGrid.slint";
+
+export component AppearanceTab inherits Flickable {
+    in-out property <string> color-scheme: "system";
+    in-out property <string> hud-layout: "classic";
+    in-out property <float> corner-radius: 12.0;
+    in-out property <float> border-width: 1.0;
+    in-out property <float> window-opacity: 85.0;
+    in-out property <float> columns: 4.0;
+    in-out property <string> hud-anchor: "bottom";
+    in-out property <float> hud-margin: 16.0;
+
+    callback scheme-changed(string);
+    callback layout-changed(string);
+    callback anchor-changed(string);
+
+    interactive: self.content-height > self.height;
+    content-height: content.preferred-height;
+
+    content := VerticalLayout {
+        width: parent.width;
+        spacing: ThemeTokens.space-md;
+        alignment: start;
+
+        // Color scheme segmented control
+        HorizontalLayout {
+            spacing: ThemeTokens.space-md;
+            alignment: space-between;
+            Text {
+                text: "Color scheme";
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            SegmentedControl {
+                width: 240px;
+                item-height: 22px;
+                options: ["System", "Light", "Dark"];
+                active-index: root.color-scheme == "light" ? 1 : (root.color-scheme == "dark" ? 2 : 0);
+                selected(idx) => {
+                    root.color-scheme = idx == 1 ? "light" : (idx == 2 ? "dark" : "system");
+                    root.scheme-changed(root.color-scheme);
+                }
+            }
+        }
+
+        // HUD Layout segmented control
+        HorizontalLayout {
+            spacing: ThemeTokens.space-md;
+            alignment: space-between;
+            Text {
+                text: "HUD layout";
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-md;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            SegmentedControl {
+                width: 240px;
+                item-height: 22px;
+                options: ["Classic", "Which-Key", "Compact"];
+                active-index: root.hud-layout == "which-key" ? 1 : (root.hud-layout == "compact" ? 2 : 0);
+                selected(idx) => {
+                    root.hud-layout = idx == 1 ? "which-key" : (idx == 2 ? "compact" : "classic");
+                    root.layout-changed(root.hud-layout);
+                }
+            }
+        }
+
+        // Which-Key grid columns
+        SliderRow {
+            disabled: root.hud-layout != "which-key";
+            label: "Which-Key columns";
+            value <=> root.columns;
+            minimum: 1.0;
+            maximum: 6.0;
+            unit: "";
+        }
+
+        // Visual attributes card
+        Rectangle {
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-elevated;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-md;
+                spacing: ThemeTokens.space-md;
+                alignment: start;
+
+                SliderRow {
+                    label: "Corner radius";
+                    value <=> root.corner-radius;
+                    minimum: 0.0;
+                    maximum: 24.0;
+                    unit: " px";
+                }
+
+                SliderRow {
+                    label: "Border width";
+                    value <=> root.border-width;
+                    minimum: 0.0;
+                    maximum: 4.0;
+                    unit: " px";
+                }
+
+                SliderRow {
+                    label: "Window opacity";
+                    value <=> root.window-opacity;
+                    minimum: 30.0;
+                    maximum: 100.0;
+                    unit: "%";
+                }
+
+                // Live preview of the HUD card frame
+                Rectangle {
+                    height: 64px;
+                    border-radius: ThemeTokens.radius-md;
+                    background: ThemeTokens.bg-secondary;
+                    accessible-role: none;
+
+                    Rectangle {
+                        x: ThemeTokens.space-md;
+                        y: ThemeTokens.space-md;
+                        width: parent.width - 2 * ThemeTokens.space-md;
+                        height: parent.height - 2 * ThemeTokens.space-md;
+                        border-radius: min(root.corner-radius * 1px, self.height / 2);
+                        border-width: root.border-width * 1px;
+                        border-color: ThemeTokens.border-strong;
+                        background: ThemeTokens.bg-primary.with-alpha(root.window-opacity / 100.0);
+
+                        Text {
+                            text: "Preview";
+                            color: ThemeTokens.text-secondary;
+                            font-size: ThemeTokens.font-sm;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // HUD Placement & Anchor (9 positions)
+        Rectangle {
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-elevated;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-md;
+                spacing: ThemeTokens.space-md;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-md;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: ThemeTokens.space-xs;
+                        alignment: center;
+                        Text {
+                            text: "HUD placement (9 positions)";
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-md;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: root.hud-anchor == "top-left" ? "Top Left (↖)" :
+                                  root.hud-anchor == "top" ? "Top Center (↑)" :
+                                  root.hud-anchor == "top-right" ? "Top Right (↗)" :
+                                  root.hud-anchor == "left" ? "Center Left (←)" :
+                                  root.hud-anchor == "center" ? "Screen Center (•)" :
+                                  root.hud-anchor == "right" ? "Center Right (→)" :
+                                  root.hud-anchor == "bottom-left" ? "Bottom Left (↙)" :
+                                  root.hud-anchor == "bottom-right" ? "Bottom Right (↘)" :
+                                  "Bottom Center (↓)";
+                            color: ThemeTokens.accent;
+                            font-size: ThemeTokens.font-sm;
+                            font-weight: 500;
+                        }
+                        Text {
+                            text: "Applies to all HUD layouts: Classic, Which-Key and Compact";
+                            color: ThemeTokens.text-secondary;
+                            font-size: ThemeTokens.font-xs;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    AnchorGrid {
+                        selected-anchor <=> root.hud-anchor;
+                        anchor-changed(a) => {
+                            root.anchor-changed(a);
+                        }
+                    }
+                }
+
+                SliderRow {
+                    label: "Screen margin";
+                    value <=> root.hud-margin;
+                    minimum: 0.0;
+                    maximum: 64.0;
+                    unit: " px";
+                }
+            }
+        }
+    }
+}

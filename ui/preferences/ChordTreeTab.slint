@@ -1,0 +1,360 @@
+import { ThemeTokens } from "../tokens.slint";
+import { DesktopAppItem } from "../components/AppPicker.slint";
+import { TreeNodeItem } from "chordtree/TreeNodeItem.slint";
+import { ChordTreeToolbar } from "chordtree/ChordTreeToolbar.slint";
+import { ChordTreeRow } from "chordtree/ChordTreeRow.slint";
+import { ChordTreeAddBar } from "chordtree/ChordTreeAddBar.slint";
+
+export { DesktopAppItem, TreeNodeItem }
+
+export component ChordTreeTab inherits VerticalLayout {
+    in property <[TreeNodeItem]> nodes: [];
+    in property <[DesktopAppItem]> desktop-apps: [];
+    in property <[string]> action-type-options: ["Application", "Command", "WM", "URL", "File", "Folder", "Media", "Volume", "Key", "Snippet"];
+    pure callback plugin-action-options(string) -> [string];
+    in property <int> duplicate-count: 0;
+    in-out property <string> search-query: "";
+    callback update-key(int, string);
+    callback set-type(int, string);
+    callback browse-path(int, bool);
+    callback toggle-focus-app(int);
+    callback toggle-repeat-mode(int);
+    callback toggle-input(int);
+    callback toggle-ask(int);
+    callback toggle-terminal(int);
+    callback update-label(int, string);
+    callback update-command(int, string);
+    callback update-volume-step(int, string);
+    callback select-app(int, string, string, image, bool);
+    callback filter-apps(string);
+    callback toggle-expand(int);
+    callback delete-node(int);
+    callback add-action();
+    callback add-group();
+    callback add-child-action(int);
+    callback add-child-group(int);
+    callback filter-nodes(string);
+    callback expand-all();
+    callback collapse-all();
+    callback duplicate-node(int);
+    callback drag-move(int, length, length);
+    callback drag-drop(int, length, length);
+    callback drag-cancel();
+    callback sort-tree(string);
+    callback open-import-modal();
+    callback open-snippet-editor(int);
+    callback open-file-app-picker(int);
+    callback export-all();
+    callback export-node(int);
+    property <int> recording-key-idx: -1;
+    in-out property <bool> drag-active: false;
+    in-out property <int> drag-src-idx: -1;
+    in-out property <int> drag-src-end: -1;
+    in-out property <length> drag-pointer-x: 0px;
+    in-out property <length> drag-pointer-y: 0px;
+    in-out property <string> drag-preview-key: "";
+    in-out property <string> drag-preview-label: "";
+    in-out property <length> drop-indicator-y: -1px;
+    in-out property <length> drop-indicator-x: 0px;
+    in-out property <int> drop-into-idx: -1;
+
+    spacing: ThemeTokens.space-sm;
+
+    // Search & Tree Controls Toolbar
+    ChordTreeToolbar {
+        search-query <=> root.search-query;
+        filter-nodes(q) => { root.filter-nodes(q); }
+        expand-all => { root.expand-all(); }
+        collapse-all => { root.collapse-all(); }
+        sort-tree(m) => { root.sort-tree(m); }
+        open-import-modal => { root.open-import-modal(); }
+        export-all => { root.export-all(); }
+    }
+
+    if root.duplicate-count > 0 : Rectangle {
+        height: ThemeTokens.control-height-sm;
+        border-radius: ThemeTokens.radius-sm;
+        background: ThemeTokens.danger.with-alpha(0.15);
+        border-width: ThemeTokens.border-width;
+        border-color: ThemeTokens.danger.with-alpha(0.5);
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-2xs;
+            padding-right: ThemeTokens.space-2xs;
+            Text {
+                text: root.duplicate-count + " duplicate key binding(s) detected in current tree";
+                color: ThemeTokens.danger;
+                font-size: ThemeTokens.font-sm;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Inline Outline Editor Table
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: ThemeTokens.radius-md;
+        background: ThemeTokens.bg-elevated;
+        border-width: ThemeTokens.border-width;
+        border-color: ThemeTokens.border-subtle;
+        clip: true;
+
+        // Table Column Header (outside Flickable so drag-and-drop y_px stays 1:1 with nodes-layout)
+        Rectangle {
+            x: ThemeTokens.border-width;
+            y: ThemeTokens.border-width;
+            width: parent.width - 2px;
+            height: ThemeTokens.control-height-md;
+            background: ThemeTokens.bg-secondary.with-alpha(0.6);
+
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-sm;
+                padding-right: ThemeTokens.space-sm;
+                spacing: ThemeTokens.space-2xs;
+
+                Text {
+                    width: 140px;
+                    text: "Key (right-click edit)";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    width: 116px;
+                    text: "Type";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    width: 180px;
+                    text: "Label";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Target / details";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { width: ThemeTokens.control-height-md; }
+            }
+
+            Rectangle {
+                y: parent.height - ThemeTokens.divider-width;
+                width: 100%;
+                height: ThemeTokens.divider-width;
+                background: ThemeTokens.border-subtle;
+            }
+        }
+
+        nodes-flick := Flickable {
+            interactive: false;
+            x: ThemeTokens.border-width;
+            y: 29px;
+            width: parent.width - 2px;
+            height: parent.height - 30px;
+            content-height: nodes-layout.preferred-height;
+
+            // Auto-scroll while dragging near the top or bottom edge
+            Timer {
+                interval: 30ms;
+                running: root.drag-active;
+                triggered => {
+                    if (nodes-flick.content-height > nodes-flick.height) {
+                        if (root.drag-pointer-y + nodes-flick.content-y < 28px && nodes-flick.content-y < 0px) {
+                            root.drag-pointer-y += nodes-flick.content-y - Math.min(0px, nodes-flick.content-y + 12px);
+                            nodes-flick.content-y = Math.min(0px, nodes-flick.content-y + 12px);
+                            root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                        } else if (root.drag-pointer-y + nodes-flick.content-y > nodes-flick.height - 28px && nodes-flick.content-y > nodes-flick.height - nodes-flick.content-height) {
+                            root.drag-pointer-y += nodes-flick.content-y - Math.max(nodes-flick.height - nodes-flick.content-height, nodes-flick.content-y - 12px);
+                            nodes-flick.content-y = Math.max(nodes-flick.height - nodes-flick.content-height, nodes-flick.content-y - 12px);
+                            root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                        }
+                    }
+                }
+            }
+
+            nodes-layout := VerticalLayout {
+                padding: ThemeTokens.space-sm;
+                spacing: 0px;
+
+                if root.nodes.length == 0 : Text {
+                    text: "No chords configured. Add an action or group below.";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-md;
+                    horizontal-alignment: center;
+                }
+
+                for node[idx] in root.nodes : ChordTreeRow {
+                    node: node;
+                    idx: idx;
+                    desktop-apps: root.desktop-apps;
+                    action-type-options: root.action-type-options;
+                    plugin-action-options(t) => { return root.plugin-action-options(t); }
+                    search-query: root.search-query;
+                    drag-src-end: root.drag-src-end;
+                    drop-into-idx: root.drop-into-idx;
+                    layout-origin-x: nodes-layout.absolute-position.x;
+                    layout-origin-y: nodes-layout.absolute-position.y;
+                    drag-active <=> root.drag-active;
+                    drag-src-idx <=> root.drag-src-idx;
+                    recording-key-idx <=> root.recording-key-idx;
+                    drag-pointer-x <=> root.drag-pointer-x;
+                    drag-pointer-y <=> root.drag-pointer-y;
+                    drag-preview-key <=> root.drag-preview-key;
+                    drag-preview-label <=> root.drag-preview-label;
+                    update-key(i, k) => { root.update-key(i, k); }
+                    set-type(i, t) => { root.set-type(i, t); }
+                    browse-path(i, is_folder) => { root.browse-path(i, is_folder); }
+                    toggle-focus-app(i) => { root.toggle-focus-app(i); }
+                    toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
+                    toggle-input(i) => { root.toggle-input(i); }
+                    toggle-ask(i) => { root.toggle-ask(i); }
+                    toggle-terminal(i) => { root.toggle-terminal(i); }
+                    update-label(i, l) => { root.update-label(i, l); }
+                    update-command(i, c) => { root.update-command(i, c); }
+                    update-volume-step(i, s) => { root.update-volume-step(i, s); }
+                    select-app(i, n, e, ico, t) => { root.select-app(i, n, e, ico, t); }
+                    filter-apps(q) => { root.filter-apps(q); }
+                    toggle-expand(i) => { root.toggle-expand(i); }
+                    delete-node(i) => { root.delete-node(i); }
+                    add-child-action(i) => { root.add-child-action(i); }
+                    add-child-group(i) => { root.add-child-group(i); }
+                    duplicate-node(i) => { root.duplicate-node(i); }
+                    export-node(i) => { root.export-node(i); }
+                    open-snippet-editor(i) => { root.open-snippet-editor(i); }
+                    open-file-app-picker(i) => { root.open-file-app-picker(i); }
+                    drag-move(i, x, y) => { root.drag-move(i, x, y); }
+                    drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
+                    drag-cancel => { root.drag-cancel(); }
+                }
+            }
+
+            // Drop insertion line indicator
+            if root.drag-active && root.drop-indicator-y >= 0px : Rectangle {
+                x: root.drop-indicator-x;
+                y: root.drop-indicator-y - ThemeTokens.divider-width;
+                width: Math.max(40px, nodes-layout.width - root.drop-indicator-x - ThemeTokens.space-sm);
+                height: ThemeTokens.space-3xs;
+                background: ThemeTokens.accent;
+
+                Rectangle {
+                    x: -3px;
+                    y: -2px;
+                    width: ThemeTokens.space-2xs;
+                    height: ThemeTokens.space-2xs;
+                    border-radius: self.height / 2;
+                    background: ThemeTokens.accent;
+                }
+            }
+
+            // Floating drag preview pill
+            if root.drag-active : Rectangle {
+                x: Math.max(ThemeTokens.space-sm, Math.min(nodes-layout.width - self.width - ThemeTokens.space-sm, root.drag-pointer-x - 16px));
+                y: Math.max(0px, root.drag-pointer-y - 14px);
+                width: preview-row.preferred-width + ThemeTokens.space-lg;
+                height: ThemeTokens.control-height-sm;
+                border-radius: ThemeTokens.radius-sm;
+                background: ThemeTokens.bg-primary;
+                border-width: ThemeTokens.border-width;
+                border-color: ThemeTokens.accent;
+                opacity: 0.92;
+
+                preview-row := HorizontalLayout {
+                    x: ThemeTokens.space-sm;
+                    height: 100%;
+                    spacing: ThemeTokens.space-2xs;
+
+                    Text {
+                        text: root.drag-preview-key;
+                        color: ThemeTokens.accent;
+                        font-size: ThemeTokens.font-sm;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.drag-preview-label == "" ? "Untitled" : root.drag-preview-label;
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-sm;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Vertical Scrollbar (shown when nodes overflow)
+        if nodes-flick.content-height > nodes-flick.height : Rectangle {
+            x: parent.width - 7px;
+            y: 30px;
+            width: 5px;
+            height: parent.height - 32px;
+            border-radius: self.width / 2;
+            background: sb-ta.has-hover || sb-ta.pressed ? ThemeTokens.border-subtle.with-alpha(0.35) : transparent;
+            animate background { duration: ThemeTokens.duration-normal; }
+
+            property <length> track-height: self.height;
+            property <length> thumb-h: Math.max(28px, track-height * (nodes-flick.height / nodes-flick.content-height));
+            property <length> max-thumb-travel: track-height - thumb-h;
+            property <length> max-content-travel: nodes-flick.content-height - nodes-flick.height;
+            property <length> thumb-pos-y: max-content-travel > 0px ? (-nodes-flick.content-y / max-content-travel) * max-thumb-travel : 0px;
+
+            sb-thumb := Rectangle {
+                x: 0px;
+                y: parent.thumb-pos-y;
+                width: 100%;
+                height: parent.thumb-h;
+                border-radius: self.width / 2;
+                background: sb-ta.pressed ? ThemeTokens.accent : (sb-ta.has-hover ? ThemeTokens.text-secondary : ThemeTokens.border-subtle);
+                animate background { duration: ThemeTokens.duration-normal; }
+            }
+
+            sb-ta := TouchArea {
+                x: -6px;
+                width: parent.width + 12px;
+                height: 100%;
+                mouse-cursor: pointer;
+
+                property <length> press-offset-y: 0px;
+                property <bool> is-dragging-thumb: false;
+
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                        if (self.mouse-y >= parent.thumb-pos-y && self.mouse-y <= parent.thumb-pos-y + parent.thumb-h) {
+                            self.press-offset-y = self.mouse-y - parent.thumb-pos-y;
+                        } else {
+                            self.press-offset-y = parent.thumb-h / 2;
+                            if (parent.max-thumb-travel > 0px) {
+                                nodes-flick.content-y = - (Math.max(0px, Math.min(parent.max-thumb-travel, self.mouse-y - self.press-offset-y)) / parent.max-thumb-travel) * parent.max-content-travel;
+                            }
+                        }
+                        self.is-dragging-thumb = true;
+                    } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                        self.is-dragging-thumb = false;
+                    }
+                }
+
+                moved => {
+                    if (self.is-dragging-thumb && parent.max-thumb-travel > 0px) {
+                        nodes-flick.content-y = - (Math.max(0px, Math.min(parent.max-thumb-travel, self.mouse-y - self.press-offset-y)) / parent.max-thumb-travel) * parent.max-content-travel;
+                    }
+                }
+            }
+        }
+    }
+
+    // Pinned Add buttons below tree
+    ChordTreeAddBar {
+        add-action => { root.add-action(); }
+        add-group => { root.add-group(); }
+    }
+}

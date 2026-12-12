@@ -1,0 +1,79 @@
+// Chord tree toolbar: search field plus bulk actions.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+import { CustomDropdown } from "../../components/CustomDropdown.slint";
+
+export component ChordTreeToolbar inherits HorizontalLayout {
+    in-out property <string> search-query: "";
+    callback filter-nodes(string);
+    callback expand-all();
+    callback collapse-all();
+    callback sort-tree(string);
+    callback open-import-modal();
+    callback export-all();
+
+    spacing: ThemeTokens.space-sm;
+    height: ThemeTokens.control-height-lg;
+
+    Rectangle {
+        horizontal-stretch: 1;
+        border-radius: ThemeTokens.radius-sm;
+        background: ThemeTokens.bg-elevated;
+        border-width: search-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+        border-color: search-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+        if root.search-query == "" : Text {
+            x: ThemeTokens.space-2xs + ThemeTokens.space-xs;
+            width: parent.width - 20px;
+            height: 100%;
+            text: "Search chords...";
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+        }
+
+        search-input := TextInput {
+            accessible-label: "Search chords";
+            x: ThemeTokens.space-2xs + ThemeTokens.space-xs;
+            width: parent.width - 20px;
+            height: 100%;
+            text <=> root.search-query;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+            single-line: true;
+            edited => {
+                root.filter-nodes(self.text);
+            }
+        }
+    }
+
+    ActionButton {
+        label: "Expand all";
+        clicked => { root.expand-all(); }
+    }
+
+    ActionButton {
+        label: "Collapse all";
+        clicked => { root.collapse-all(); }
+    }
+
+    CustomDropdown {
+        width: 126px;
+        options: ["Key A-Z", "Key Z-A", "Label A-Z", "Label Z-A"];
+        current-value: "Sort...";
+        selected(val) => { root.sort-tree(val); }
+    }
+
+    ActionButton {
+        label: "Import...";
+        btn-width: 72px;
+        clicked => { root.open-import-modal(); }
+    }
+
+    ActionButton {
+        label: "Export...";
+        btn-width: 72px;
+        clicked => { root.export-all(); }
+    }
+}

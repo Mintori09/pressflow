@@ -1,0 +1,319 @@
+import { ThemeTokens } from "tokens.slint";
+import { SegmentedControl } from "components/SegmentedControl.slint";
+import { ActionButton } from "components/ActionButton.slint";
+import { AppearanceTab } from "preferences/AppearanceTab.slint";
+import { BehaviorTab } from "preferences/BehaviorTab.slint";
+import { ChordTreeTab, TreeNodeItem, DesktopAppItem } from "preferences/ChordTreeTab.slint";
+import { ImportModal } from "preferences/modals/ImportModal.slint";
+import { SnippetEditorModal } from "preferences/modals/SnippetEditorModal.slint";
+import { OpenWithAppModal } from "preferences/modals/OpenWithAppModal.slint";
+
+export { TreeNodeItem, DesktopAppItem, ThemeTokens }
+
+export component PreferencesWindow inherits Window {
+    in-out property <int> active-tab: 0;
+    in-out property <string> color-scheme: "system";
+    in-out property <string> hud-layout: "classic";
+    in-out property <float> corner-radius: 12.0;
+    in-out property <float> border-width: 1.0;
+    in-out property <float> window-opacity: 85.0;
+    in-out property <float> columns: 4.0;
+    in-out property <string> hud-anchor: "bottom";
+    in-out property <float> hud-margin: 16.0;
+
+    in-out property <float> cheatsheet-delay-ms: 1000.0;
+    in-out property <bool> cheatsheet-hidden: false;
+    in-out property <string> cheatsheet-idle-mode: "indicator";
+    in-out property <float> watchdog-secs: 10.0;
+    in-out property <bool> key-repeat-suppression: true;
+    in-out property <bool> auto-close: true;
+    in-out property <bool> fetch-url-favicons: false;
+    in-out property <bool> show-app-icons: true;
+    in-out property <bool> auto-reload-config: true;
+    in-out property <bool> allow-external-url-triggers: false;
+    in-out property <string> default-terminal: "auto";
+    in property <[string]> tree-action-type-options: ["Application", "Command", "WM", "URL", "File", "Folder", "Media", "Volume", "Key", "Snippet"];
+    pure callback plugin-action-options(string) -> [string];
+    in property <[string]> behavior-terminal-options: ["Auto (system default)"];
+
+    in-out property <string> chord-search-query: "";
+    in property <[TreeNodeItem]> tree-nodes: [];
+    in property <[DesktopAppItem]> desktop-apps: [];
+    in property <int> duplicate-count: 0;
+
+    in property <bool> system-is-dark: true;
+    in-out property <bool> import-modal-open: false;
+    in-out property <string> import-toml-text: "";
+    in-out property <int> import-conflict-index: 0;
+    in-out property <string> import-error-text: "";
+
+    in-out property <bool> snippet-editor-open: false;
+    in-out property <string> snippet-editor-label: "";
+    in-out property <string> snippet-editor-text: "";
+    in-out property <int> snippet-mode-index: 0;
+    in-out property <int> snippet-paste-index: 0;
+    in-out property <bool> snippet-preserve-clipboard: true;
+
+    in-out property <bool> file-app-picker-open: false;
+    in-out property <string> file-app-picker-current: "";
+    in-out property <string> file-app-picker-label: "";
+    in-out property <string> file-app-picker-search: "";
+
+    in-out property <bool> has-unsaved-changes: false;
+
+    callback save-and-apply();
+    callback reset-config();
+    callback edit-toml();
+    callback scheme-changed(string);
+    callback layout-changed(string);
+    callback update-key(int, string);
+    callback set-type(int, string);
+    callback browse-path(int, bool);
+    callback toggle-focus-app(int);
+    callback toggle-repeat-mode(int);
+    callback toggle-input(int);
+    callback toggle-ask(int);
+    callback toggle-terminal(int);
+    callback update-label(int, string);
+    callback update-command(int, string);
+    callback update-volume-step(int, string);
+    callback select-app(int, string, string, image, bool);
+    callback filter-apps(string);
+    callback toggle-expand(int);
+    callback delete-node(int);
+    callback add-action();
+    callback add-group();
+    callback add-child-action(int);
+    callback add-child-group(int);
+    callback filter-nodes(string);
+    callback expand-all();
+    callback collapse-all();
+    callback duplicate-node(int);
+    callback drag-move(int, length, length);
+    callback drag-drop(int, length, length);
+    callback drag-cancel();
+    in-out property <bool> drag-active: false;
+    in-out property <int> drag-src-idx: -1;
+    in-out property <int> drag-src-end: -1;
+    in-out property <length> drop-indicator-y: -1px;
+    in-out property <length> drop-indicator-x: 0px;
+    in-out property <int> drop-into-idx: -1;
+    callback sort-tree(string);
+    callback open-import-modal();
+    callback open-snippet-editor(int);
+    callback open-file-app-picker(int);
+    callback load-import-file();
+    callback apply-import-modal();
+    callback close-import-modal();
+    callback close-snippet-editor();
+    callback apply-snippet-editor();
+    callback close-file-app-picker();
+    callback select-file-open-with(string);
+    callback clear-file-open-with();
+    callback export-all();
+    callback export-node(int);
+
+    changed corner-radius => { ThemeTokens.corner-radius = root.corner-radius * 1px; }
+    changed border-width => { ThemeTokens.border-width = root.border-width * 1px; }
+    changed window-opacity => { ThemeTokens.background-opacity = root.window-opacity / 100.0; }
+    init => {
+        ThemeTokens.corner-radius = root.corner-radius * 1px;
+        ThemeTokens.border-width = root.border-width * 1px;
+        ThemeTokens.background-opacity = root.window-opacity / 100.0;
+    }
+
+    title: "Pressflow preferences";
+    min-width: 760px;
+    min-height: 480px;
+    preferred-width: 860px;
+    preferred-height: 580px;
+    background: ThemeTokens.bg-primary;
+
+    VerticalLayout {
+        padding: ThemeTokens.space-md;
+        spacing: ThemeTokens.space-md;
+
+        // 3-Tab Bar (centered, capped width so maximizing doesn't over-stretch)
+        Rectangle {
+            height: tab-bar.preferred-height;
+            tab-bar := SegmentedControl {
+                width: Math.min(parent.width, 520px);
+                x: (parent.width - self.width) / 2;
+                options: ["Appearance", "Behavior", "Chords"];
+                active-index <=> root.active-tab;
+                item-height: 24px;
+            }
+        }
+
+        // Active Tab Viewport
+        Rectangle {
+            vertical-stretch: 1;
+
+            if root.active-tab == 0 : AppearanceTab {
+                width: Math.min(parent.width, 680px);
+                height: 100%;
+                x: (parent.width - self.width) / 2;
+                color-scheme <=> root.color-scheme;
+                hud-layout <=> root.hud-layout;
+                corner-radius <=> root.corner-radius;
+                border-width <=> root.border-width;
+                window-opacity <=> root.window-opacity;
+                columns <=> root.columns;
+                hud-anchor <=> root.hud-anchor;
+                hud-margin <=> root.hud-margin;
+                anchor-changed(a) => {
+                    root.hud-anchor = a;
+                }
+                scheme-changed(m) => {
+                    ThemeTokens.dark-mode = m == "system" ? root.system-is-dark : (m == "dark");
+                    root.scheme-changed(m);
+                }
+                layout-changed(l) => {
+                    root.layout-changed(l);
+                }
+            }
+
+            if root.active-tab == 1 : BehaviorTab {
+                width: Math.min(parent.width, 680px);
+                height: 100%;
+                x: (parent.width - self.width) / 2;
+                cheatsheet-delay-ms <=> root.cheatsheet-delay-ms;
+                cheatsheet-hidden <=> root.cheatsheet-hidden;
+                cheatsheet-idle-mode <=> root.cheatsheet-idle-mode;
+                watchdog-secs <=> root.watchdog-secs;
+                key-repeat-suppression <=> root.key-repeat-suppression;
+                auto-close <=> root.auto-close;
+                fetch-url-favicons <=> root.fetch-url-favicons;
+                show-app-icons <=> root.show-app-icons;
+                auto-reload-config <=> root.auto-reload-config;
+                allow-external-url-triggers <=> root.allow-external-url-triggers;
+                default-terminal <=> root.default-terminal;
+                terminal-options: root.behavior-terminal-options;
+            }
+
+            if root.active-tab == 2 : ChordTreeTab {
+                width: Math.min(parent.width, 1200px);
+                height: 100%;
+                x: (parent.width - self.width) / 2;
+                nodes: root.tree-nodes;
+                desktop-apps: root.desktop-apps;
+                action-type-options: root.tree-action-type-options;
+                plugin-action-options(t) => { return root.plugin-action-options(t); }
+                duplicate-count: root.duplicate-count;
+                search-query <=> root.chord-search-query;
+                update-key(i, k) => { root.update-key(i, k); }
+                set-type(i, t) => { root.set-type(i, t); }
+                browse-path(i, is_folder) => { root.browse-path(i, is_folder); }
+                toggle-focus-app(i) => { root.toggle-focus-app(i); }
+                toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
+                toggle-input(i) => { root.toggle-input(i); }
+                toggle-ask(i) => { root.toggle-ask(i); }
+                toggle-terminal(i) => { root.toggle-terminal(i); }
+                update-label(i, l) => { root.update-label(i, l); }
+                update-command(i, c) => { root.update-command(i, c); }
+                update-volume-step(i, s) => { root.update-volume-step(i, s); }
+                select-app(i, n, e, ico, t) => { root.select-app(i, n, e, ico, t); }
+                filter-apps(q) => { root.filter-apps(q); }
+                toggle-expand(i) => { root.toggle-expand(i); }
+                delete-node(i) => { root.delete-node(i); }
+                add-action => { root.add-action(); }
+                add-group => { root.add-group(); }
+                add-child-action(i) => { root.add-child-action(i); }
+                add-child-group(i) => { root.add-child-group(i); }
+                filter-nodes(q) => { root.filter-nodes(q); }
+                expand-all => { root.expand-all(); }
+                collapse-all => { root.collapse-all(); }
+                duplicate-node(i) => { root.duplicate-node(i); }
+                drag-active <=> root.drag-active;
+                drag-src-idx <=> root.drag-src-idx;
+                drag-src-end <=> root.drag-src-end;
+                drop-indicator-y <=> root.drop-indicator-y;
+                drop-indicator-x <=> root.drop-indicator-x;
+                drop-into-idx <=> root.drop-into-idx;
+                drag-move(i, x, y) => { root.drag-move(i, x, y); }
+                drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
+                drag-cancel => { root.drag-cancel(); }
+                sort-tree(m) => { root.sort-tree(m); }
+                open-import-modal => { root.open-import-modal(); }
+                open-snippet-editor(i) => { root.open-snippet-editor(i); }
+                open-file-app-picker(i) => { root.open-file-app-picker(i); }
+                export-all => { root.export-all(); }
+                export-node(i) => { root.export-node(i); }
+            }
+        }
+
+        // Persistent Footer
+        Rectangle {
+            height: ThemeTokens.divider-width;
+            background: ThemeTokens.border-subtle;
+        }
+
+        HorizontalLayout {
+            spacing: ThemeTokens.space-sm;
+            height: ThemeTokens.control-height-md;
+
+            Text {
+                text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
+                color: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            ActionButton {
+                label: "Reset";
+                btn-width: 64px;
+                btn-height: ThemeTokens.control-height-sm;
+                clicked => { root.reset-config(); }
+            }
+
+            ActionButton {
+                label: "Edit TOML";
+                btn-width: 76px;
+                btn-height: ThemeTokens.control-height-sm;
+                clicked => { root.edit-toml(); }
+            }
+
+            ActionButton {
+                label: "Save & apply";
+                variant: "primary";
+                btn-width: 92px;
+                btn-height: ThemeTokens.control-height-sm;
+                clicked => { root.save-and-apply(); }
+            }
+        }
+    }
+
+    // Import Chord Snippet Modal Overlay
+    if root.import-modal-open : ImportModal {
+        import-toml-text <=> root.import-toml-text;
+        import-conflict-index <=> root.import-conflict-index;
+        import-error-text: root.import-error-text;
+        close-import-modal => { root.close-import-modal(); }
+        load-import-file => { root.load-import-file(); }
+        apply-import-modal => { root.apply-import-modal(); }
+    }
+
+    // Snippet Editor Modal Overlay
+    if root.snippet-editor-open : SnippetEditorModal {
+        snippet-editor-label: root.snippet-editor-label;
+        snippet-editor-text <=> root.snippet-editor-text;
+        snippet-mode-index <=> root.snippet-mode-index;
+        snippet-paste-index <=> root.snippet-paste-index;
+        snippet-preserve-clipboard <=> root.snippet-preserve-clipboard;
+        close-snippet-editor => { root.close-snippet-editor(); }
+        apply-snippet-editor => { root.apply-snippet-editor(); }
+    }
+
+    // Open With Application Modal Overlay
+    if root.file-app-picker-open : OpenWithAppModal {
+        file-app-picker-current: root.file-app-picker-current;
+        file-app-picker-label: root.file-app-picker-label;
+        file-app-picker-search <=> root.file-app-picker-search;
+        desktop-apps: root.desktop-apps;
+        close-file-app-picker => { root.close-file-app-picker(); }
+        select-file-open-with(exec) => { root.select-file-open-with(exec); }
+        clear-file-open-with => { root.clear-file-open-with(); }
+        filter-apps(q) => { root.filter-apps(q); }
+    }
+}

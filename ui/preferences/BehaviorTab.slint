@@ -1,0 +1,144 @@
+import { ThemeTokens } from "../tokens.slint";
+import { ToggleSwitch } from "../components/ToggleSwitch.slint";
+import { SliderRow } from "../components/SliderRow.slint";
+import { SegmentedControl } from "../components/SegmentedControl.slint";
+import { CustomDropdown } from "../components/CustomDropdown.slint";
+
+export component BehaviorTab inherits Flickable {
+    in-out property <float> cheatsheet-delay-ms: 1000.0;
+    in-out property <bool> cheatsheet-hidden: false;
+    in-out property <string> cheatsheet-idle-mode: "indicator";
+    in-out property <float> watchdog-secs: 10.0;
+    in-out property <bool> key-repeat-suppression: true;
+    in-out property <bool> auto-close: true;
+    in-out property <bool> fetch-url-favicons: false;
+    in-out property <bool> show-app-icons: true;
+    in-out property <bool> auto-reload-config: true;
+    in-out property <bool> allow-external-url-triggers: false;
+    // "auto" or a terminal binary name.
+    in-out property <string> default-terminal: "auto";
+    // First entry is the "Auto" choice, followed by installed terminals.
+    in property <[string]> terminal-options: ["Auto (system default)"];
+
+    interactive: self.content-height > self.height;
+    content-height: content.preferred-height;
+
+    content := VerticalLayout {
+        width: parent.width;
+        spacing: ThemeTokens.space-md;
+        alignment: start;
+
+        // Timing & safety watchdog
+        Rectangle {
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-elevated;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-md;
+                spacing: ThemeTokens.space-md;
+                alignment: start;
+
+                SliderRow {
+                    label: "Delayed cheatsheet popover";
+                    value <=> root.cheatsheet-delay-ms;
+                    minimum: 0.0;
+                    maximum: 2000.0;
+                    unit: " ms";
+                }
+
+                ToggleSwitch {
+                    label: "Hidden mode (only show on ?)";
+                    checked <=> root.cheatsheet-hidden;
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: space-between;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: ThemeTokens.space-2xs;
+                        opacity: idle-seg.disabled ? 0.45 : 1.0;
+                        Text {
+                            text: "Idle indicator";
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-md;
+                        }
+                        Text {
+                            text: "Active while waiting for delay or in hidden mode";
+                            color: ThemeTokens.text-secondary;
+                            font-size: ThemeTokens.font-xs;
+                        }
+                    }
+                    idle-seg := SegmentedControl {
+                        width: 200px;
+                        disabled: !root.cheatsheet-hidden && root.cheatsheet-delay-ms <= 0.0;
+                        options: ["Icon popup", "Invisible"];
+                        active-index: root.cheatsheet-idle-mode == "invisible" ? 1 : 0;
+                        selected(idx) => {
+                            root.cheatsheet-idle-mode = idx == 1 ? "invisible" : "indicator";
+                        }
+                    }
+                }
+
+                SliderRow {
+                    label: "Input watchdog safety timeout";
+                    value <=> root.watchdog-secs;
+                    minimum: 3.0;
+                    maximum: 30.0;
+                    unit: " secs";
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: space-between;
+                    Text {
+                        text: "Terminal for TUI apps";
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-md;
+                        vertical-alignment: center;
+                    }
+                    CustomDropdown {
+                        width: 200px;
+                        options: root.terminal-options;
+                        current-value: root.default-terminal == "auto" || root.default-terminal == "" ? "Auto (system default)" : root.default-terminal;
+                        selected(val) => {
+                            root.default-terminal = val == "Auto (system default)" ? "auto" : val;
+                        }
+                    }
+                }
+
+                ToggleSwitch {
+                    label: "Key repeat suppression";
+                    checked <=> root.key-repeat-suppression;
+                }
+
+                ToggleSwitch {
+                    label: "Auto-close after execution";
+                    checked <=> root.auto-close;
+                }
+
+                ToggleSwitch {
+                    label: "Show favicons for URL actions";
+                    checked <=> root.fetch-url-favicons;
+                }
+
+                ToggleSwitch {
+                    label: "Show app icons in HUD";
+                    checked <=> root.show-app-icons;
+                }
+
+                ToggleSwitch {
+                    label: "Auto-reload config on file change";
+                    checked <=> root.auto-reload-config;
+                }
+
+                ToggleSwitch {
+                    label: "Allow external URL triggers";
+                    checked <=> root.allow-external-url-triggers;
+                }
+            }
+        }
+    }
+}
