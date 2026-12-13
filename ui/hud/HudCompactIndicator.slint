@@ -13,14 +13,14 @@ export component HudCompactIndicator inherits HorizontalLayout {
     icon_badge := Rectangle {
         width: root.compact-keys != "" ? 22px : 28px;
         height: root.compact-keys != "" ? 22px : 28px;
-        border-radius: root.compact-keys != "" ? ThemeTokens.radius-sm : ThemeTokens.radius-md;
+        border-radius: ThemeTokens.corner-radius-small;
         background: ThemeTokens.icon-backdrop;
         y: (parent.height - self.height) / 2;
         clip: true;
 
         Image {
-            width: root.compact-keys != "" ? ThemeTokens.icon-size-md : 24px;
-            height: root.compact-keys != "" ? ThemeTokens.icon-size-md : 24px;
+            width: root.compact-keys != "" ? ThemeTokens.icon-size-md : ThemeTokens.icon-size-xl;
+            height: root.compact-keys != "" ? ThemeTokens.icon-size-md : ThemeTokens.icon-size-xl;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             source: @image-url("../../assets/icons/pressflow.svg");

@@ -1,0 +1,51 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <string> accessible-name: "";
+    in property <length> font-size: ThemeTokens.font-sm;
+    in property <color> bg: ThemeTokens.bg-primary;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(string);
+    callback accepted(string);
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    height: ThemeTokens.control-height-lg;
+    border-radius: ThemeTokens.radius-md;
+    background: root.bg;
+    border-width: input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+    clip: true;
+
+    if root.text == "" && root.placeholder != "" : Text {
+        x: ThemeTokens.space-sm;
+        width: parent.width - ThemeTokens.space-sm * 2;
+        height: 100%;
+        text: root.placeholder;
+        color: ThemeTokens.text-secondary;
+        font-size: root.font-size;
+        vertical-alignment: center;
+    }
+
+    input := TextInput {
+        accessible-label: root.accessible-name;
+        x: ThemeTokens.space-sm;
+        width: parent.width - ThemeTokens.space-sm * 2;
+        height: 100%;
+        text <=> root.text;
+        color: ThemeTokens.text-primary;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        single-line: true;
+        edited => {
+            root.edited(self.text);
+        }
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+}

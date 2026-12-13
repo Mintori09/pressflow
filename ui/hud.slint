@@ -9,10 +9,21 @@ import { HudConfirmPanel } from "hud/HudConfirmPanel.slint";
 
 export { HudChordItem }
 
+component HudCard inherits Rectangle {
+    in property <bool> has-error: false;
+    in property <color> default-border: ThemeTokens.border-strong;
+
+    border-radius: ThemeTokens.corner-radius;
+    border-width: root.has-error ? max(2px, ThemeTokens.hud-border-width) : ThemeTokens.hud-border-width;
+    border-color: root.has-error ? ThemeTokens.danger : root.default-border;
+    background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+}
+
 export component HudWindow inherits Window {
     in property <string> breadcrumb: "[root]";
     in property <string> prompt-hint: "Press key";
     in property <string> error-message: "";
+    in property <bool> config-fallback-warning: false;
     in property <[HudChordItem]> items: [];
     // True when any item has a favicon; rows then reserve an icon slot so labels align.
     in property <bool> any-icons: false;
@@ -43,6 +54,8 @@ export component HudWindow inherits Window {
     out property <length> card-height: root.is-confirm-mode ? confirm_card.height : (root.is-input-mode ? input_card.height : (root.compact-indicator ? indicator_card.height : (root.layout == "which-key" ? which_key_card.height : classic_card.height)));
     out property <length> card-radius: ThemeTokens.corner-radius;
 
+    property <bool> has-error: root.error-message != "";
+
     no-frame: true;
     background: transparent;
 
@@ -51,12 +64,9 @@ export component HudWindow inherits Window {
         visible: root.is-confirm-mode;
         alignment: center;
 
-        confirm_card := Rectangle {
+        confirm_card := HudCard {
             width: 420px;
-            border-radius: ThemeTokens.corner-radius;
-            border-width: root.error-message != "" ? 2px : ThemeTokens.border-width;
-            border-color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.border-strong;
-            background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+            has-error: root.has-error;
 
             HudConfirmPanel {
                 width: 100%;
@@ -74,12 +84,9 @@ export component HudWindow inherits Window {
         visible: root.is-input-mode && !root.is-confirm-mode;
         alignment: center;
 
-        input_card := Rectangle {
+        input_card := HudCard {
             width: 460px;
-            border-radius: ThemeTokens.corner-radius;
-            border-width: root.error-message != "" ? 2px : ThemeTokens.border-width;
-            border-color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.border-strong;
-            background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+            has-error: root.has-error;
 
             HudInputPanel {
                 width: 100%;
@@ -98,13 +105,11 @@ export component HudWindow inherits Window {
         alignment: end;
         HorizontalLayout {
             alignment: center;
-            indicator_card := Rectangle {
-                width: root.compact-keys != "" ? Math.min(380px, Math.max(120px, indicator_content.preferred-width + 24px)) : 48px;
+            indicator_card := HudCard {
+                width: root.compact-keys != "" ? Math.min(380px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 48px;
                 height: 48px;
-                border-radius: ThemeTokens.corner-radius;
-                border-width: root.error-message != "" ? 2px : ThemeTokens.border-width;
-                border-color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.accent;
-                background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+                has-error: root.has-error;
+                default-border: ThemeTokens.accent;
 
                 indicator_content := HudCompactIndicator {
                     x: (parent.width - self.width) / 2;
@@ -129,11 +134,8 @@ export component HudWindow inherits Window {
     VerticalLayout {
         visible: !root.compact-indicator && root.layout == "which-key" && !root.is-input-mode && !root.is-confirm-mode;
         alignment: end;
-        which_key_card := Rectangle {
-            border-radius: ThemeTokens.corner-radius;
-            border-width: root.error-message != "" ? 2px : ThemeTokens.border-width;
-            border-color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.border-strong;
-            background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+        which_key_card := HudCard {
+            has-error: root.has-error;
 
             HudWhichKeyPanel {
                 breadcrumb: root.breadcrumb;
@@ -156,13 +158,10 @@ export component HudWindow inherits Window {
         alignment: root.layout == "compact" ? center : stretch;
         VerticalLayout {
             alignment: start;
-            classic_card := Rectangle {
+            classic_card := HudCard {
                 min-width: root.layout == "compact" ? 380px : 0px;
                 max-width: root.layout == "compact" ? 380px : 100000px;
-                border-radius: ThemeTokens.corner-radius;
-                border-width: root.error-message != "" ? 2px : ThemeTokens.border-width;
-                border-color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.border-strong;
-                background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+                has-error: root.has-error;
 
                 HudClassicPanel {
                     breadcrumb: root.breadcrumb;

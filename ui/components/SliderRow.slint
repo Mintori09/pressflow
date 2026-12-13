@@ -9,7 +9,14 @@ export component SliderRow inherits VerticalLayout {
     in property <bool> disabled: false;
     callback changed(float);
 
-    opacity: root.disabled ? 0.45 : 1.0;
+    property <float> step: max(1.0, (root.maximum - root.minimum) / 20.0);
+
+    function set-from-x(mx: length, w: length) {
+        root.value = root.minimum + clamp(mx / w, 0.0, 1.0) * (root.maximum - root.minimum);
+        root.changed(root.value);
+    }
+
+    opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
     height: 32px;
     spacing: ThemeTokens.space-xs;
     accessible-role: slider;
@@ -42,12 +49,12 @@ export component SliderRow inherits VerticalLayout {
             enabled: !root.disabled;
             key-pressed(event) => {
                 if (event.text == Key.LeftArrow) {
-                    root.value = max(root.minimum, root.value - max(1.0, (root.maximum - root.minimum) / 20.0));
+                    root.value = max(root.minimum, root.value - root.step);
                     root.changed(root.value);
                     return accept;
                 }
                 if (event.text == Key.RightArrow) {
-                    root.value = min(root.maximum, root.value + max(1.0, (root.maximum - root.minimum) / 20.0));
+                    root.value = min(root.maximum, root.value + root.step);
                     root.changed(root.value);
                     return accept;
                 }
@@ -69,14 +76,12 @@ export component SliderRow inherits VerticalLayout {
             mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
             moved => {
                 if (self.pressed) {
-                    root.value = root.minimum + clamp(self.mouse-x / parent.width, 0.0, 1.0) * (root.maximum - root.minimum);
-                    root.changed(root.value);
+                    root.set-from-x(self.mouse-x, parent.width);
                 }
             }
             clicked => {
                 fs.focus();
-                root.value = root.minimum + clamp(self.mouse-x / parent.width, 0.0, 1.0) * (root.maximum - root.minimum);
-                root.changed(root.value);
+                root.set-from-x(self.mouse-x, parent.width);
             }
         }
     }

@@ -52,7 +52,7 @@ export component HudInputPanel inherits VerticalLayout {
 
         input-field := TextInput {
             x: ThemeTokens.space-sm;
-            width: parent.width - ThemeTokens.space-lg;
+            width: parent.width - ThemeTokens.space-sm * 2;
             height: 100%;
             text <=> root.input-value;
             color: ThemeTokens.text-primary;

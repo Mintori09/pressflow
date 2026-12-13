@@ -16,7 +16,7 @@ export component AppPicker inherits Rectangle {
     callback selected(string, string, image, bool);
     callback search-changed(string);
 
-    height: 30px;
+    height: ThemeTokens.control-height-lg;
     border-radius: ThemeTokens.radius-sm;
     background: ta.has-hover ? ThemeTokens.bg-secondary : ThemeTokens.bg-primary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -43,12 +43,14 @@ export component AppPicker inherits Rectangle {
         padding-right: ThemeTokens.space-sm;
         spacing: ThemeTokens.space-xs;
 
-        if root.current-icon.width > 0 : Image {
-            width: 16px;
-            height: 16px;
-            source: root.current-icon;
-            image-fit: contain;
-            y: 7px;
+        if root.current-icon.width > 0 : VerticalLayout {
+            alignment: center;
+            Image {
+                width: ThemeTokens.icon-size-sm;
+                height: ThemeTokens.icon-size-sm;
+                source: root.current-icon;
+                image-fit: contain;
+            }
         }
 
         Text {
@@ -96,7 +98,7 @@ export component AppPicker inherits Rectangle {
 
                 // Search box
                 Rectangle {
-                    height: 28px;
+                    height: ThemeTokens.control-height-md;
                     border-radius: ThemeTokens.radius-sm;
                     background: ThemeTokens.bg-secondary;
                     border-width: search-ti.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -104,7 +106,7 @@ export component AppPicker inherits Rectangle {
 
                     if root.search-query == "" : Text {
                         x: ThemeTokens.space-sm;
-                        width: parent.width - ThemeTokens.space-lg;
+                        width: parent.width - ThemeTokens.space-sm * 2;
                         height: 100%;
                         text: "Search applications...";
                         color: ThemeTokens.text-secondary;
@@ -115,7 +117,7 @@ export component AppPicker inherits Rectangle {
                     search-ti := TextInput {
                         accessible-label: "Search applications";
                         x: ThemeTokens.space-sm;
-                        width: parent.width - ThemeTokens.space-lg;
+                        width: parent.width - ThemeTokens.space-sm * 2;
                         height: 100%;
                         text <=> root.search-query;
                         color: ThemeTokens.text-primary;
@@ -132,10 +134,10 @@ export component AppPicker inherits Rectangle {
                     content-height: apps-col.preferred-height;
 
                     apps-col := VerticalLayout {
-                        spacing: 2px;
+                        spacing: ThemeTokens.space-3xs;
 
                         if root.apps.length == 0 : Text {
-                            height: 28px;
+                            height: ThemeTokens.control-height-md;
                             text: "No matching applications";
                             color: ThemeTokens.text-secondary;
                             font-size: ThemeTokens.font-sm;
@@ -144,7 +146,7 @@ export component AppPicker inherits Rectangle {
                         }
 
                         for app in root.apps : Rectangle {
-                            height: 28px;
+                            height: ThemeTokens.control-height-md;
                             border-radius: ThemeTokens.radius-sm;
                             background: app-ta.has-hover ? ThemeTokens.accent : transparent;
 
@@ -153,12 +155,14 @@ export component AppPicker inherits Rectangle {
                                 padding-right: ThemeTokens.space-xs;
                                 spacing: ThemeTokens.space-sm;
 
-                                Image {
-                                    width: 16px;
-                                    height: 16px;
-                                    source: app.icon;
-                                    image-fit: contain;
-                                    y: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        width: ThemeTokens.icon-size-sm;
+                                        height: ThemeTokens.icon-size-sm;
+                                        source: app.icon;
+                                        image-fit: contain;
+                                    }
                                 }
 
                                 Text {

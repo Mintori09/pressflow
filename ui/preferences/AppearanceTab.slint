@@ -38,7 +38,7 @@ export component AppearanceTab inherits Flickable {
             }
             SegmentedControl {
                 width: 240px;
-                item-height: 22px;
+                item-height: 24px;
                 options: ["System", "Light", "Dark"];
                 active-index: root.color-scheme == "light" ? 1 : (root.color-scheme == "dark" ? 2 : 0);
                 selected(idx) => {
@@ -61,7 +61,7 @@ export component AppearanceTab inherits Flickable {
             }
             SegmentedControl {
                 width: 240px;
-                item-height: 22px;
+                item-height: 24px;
                 options: ["Classic", "Which-Key", "Compact"];
                 active-index: root.hud-layout == "which-key" ? 1 : (root.hud-layout == "compact" ? 2 : 0);
                 selected(idx) => {

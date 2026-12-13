@@ -6,9 +6,9 @@ component MenuRowItem inherits Rectangle {
     in property <bool> danger: false;
     callback clicked();
 
-    height: 26px;
+    height: ThemeTokens.control-height-sm;
     border-radius: ThemeTokens.radius-sm;
-    opacity: root.disabled ? 0.45 : 1.0;
+    opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
     background: ta.has-hover && !root.disabled
         ? (root.danger ? ThemeTokens.danger.with-alpha(0.15) : ThemeTokens.accent)
         : transparent;
@@ -19,7 +19,7 @@ component MenuRowItem inherits Rectangle {
 
     Text {
         x: ThemeTokens.space-sm;
-        width: parent.width - ThemeTokens.space-lg;
+        width: parent.width - ThemeTokens.space-sm * 2;
         height: 100%;
         text: root.label;
         color: root.danger
@@ -52,8 +52,8 @@ export component RowOverflowMenu inherits Rectangle {
     callback export-node();
     callback delete-node();
 
-    width: 28px;
-    height: 28px;
+    width: ThemeTokens.control-height-md;
+    height: ThemeTokens.control-height-md;
     border-radius: ThemeTokens.radius-sm;
     background: ta.pressed ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -106,7 +106,7 @@ export component RowOverflowMenu inherits Rectangle {
 
             VerticalLayout {
                 padding: ThemeTokens.space-xs;
-                spacing: 2px;
+                spacing: ThemeTokens.space-3xs;
 
                 if root.is-group : MenuRowItem {
                     label: "Add child action";
@@ -117,7 +117,7 @@ export component RowOverflowMenu inherits Rectangle {
                     clicked => { root.add-child-group(); menu.close(); }
                 }
                 if root.is-group : Rectangle {
-                    height: 1px;
+                    height: ThemeTokens.divider-width;
                     background: ThemeTokens.border-subtle;
                 }
 
@@ -143,7 +143,7 @@ export component RowOverflowMenu inherits Rectangle {
                 }
 
                 Rectangle {
-                    height: 1px;
+                    height: ThemeTokens.divider-width;
                     background: ThemeTokens.border-subtle;
                 }
 
