@@ -1,5 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { ThemeTokens } from "../tokens.slint";
+import { TextField } from "TextField.slint";
 
 export struct DesktopAppItem {
     name: string,
@@ -29,6 +30,7 @@ export component AppPicker inherits Rectangle {
     accessible-label: root.accessible-name;
 
     fs := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
                 root.search-query = "";
@@ -75,7 +77,6 @@ export component AppPicker inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            fs.focus();
             root.search-query = "";
             root.search-changed("");
             root.is-open = true;
@@ -87,7 +88,7 @@ export component AppPicker inherits Rectangle {
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
         width: root.width;
-        height: min(max(root.apps.length, 1) * ThemeTokens.control-height-lg + 44px, 220px);
+        height: min(max(root.apps.length, 1) * ThemeTokens.control-height-lg + ThemeTokens.control-height-md + ThemeTokens.space-xs * 3, 220px);
         close-policy: PopupClosePolicy.close-on-click-outside;
 
         Rectangle {
@@ -101,42 +102,20 @@ export component AppPicker inherits Rectangle {
                 spacing: ThemeTokens.space-xs;
 
                 // Search box
-                Rectangle {
+                TextField {
                     height: ThemeTokens.control-height-md;
-                    border-radius: ThemeTokens.radius-sm;
-                    background: ThemeTokens.bg-secondary;
-                    border-width: search-ti.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                    border-color: search-ti.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-
-                    if root.search-query == "" : Text {
-                        x: ThemeTokens.space-sm;
-                        width: parent.width - ThemeTokens.space-sm * 2;
-                        height: 100%;
-                        text: "Search applications...";
-                        color: ThemeTokens.text-secondary;
-                        font-size: ThemeTokens.font-sm;
-                        vertical-alignment: center;
-                    }
-
-                    search-ti := TextInput {
-                        accessible-label: "Search applications";
-                        x: ThemeTokens.space-sm;
-                        width: parent.width - ThemeTokens.space-sm * 2;
-                        height: 100%;
-                        text <=> root.search-query;
-                        color: ThemeTokens.text-primary;
-                        font-size: ThemeTokens.font-sm;
-                        vertical-alignment: center;
-                        single-line: true;
-                        edited => { root.search-changed(self.text); }
-                    }
+                    bg: ThemeTokens.bg-secondary;
+                    text <=> root.search-query;
+                    placeholder: "Search applications...";
+                    accessible-name: "Search applications";
+                    edited(val) => { root.search-changed(val); }
                 }
 
                 // Scrollable app list with icons
                 ScrollView {
                     vertical-stretch: 1;
 
-                    apps-col := VerticalLayout {
+                    VerticalLayout {
                         spacing: ThemeTokens.space-3xs;
 
                         if root.is-open && root.apps.length == 0 : Text {

@@ -7,9 +7,9 @@ export component HudStatusPill inherits Rectangle {
 
     height: ThemeTokens.control-height-xs;
     border-radius: ThemeTokens.corner-radius-small;
-    background: ThemeTokens.accent.with-alpha(root.strong ? 0.25 : 0.18);
+    background: root.strong ? ThemeTokens.accent-subtle-strong : ThemeTokens.accent-subtle;
     border-width: ThemeTokens.border-width;
-    border-color: root.strong ? ThemeTokens.accent : ThemeTokens.accent.with-alpha(0.45);
+    border-color: root.strong ? ThemeTokens.accent : ThemeTokens.accent-border-subtle;
 
     HorizontalLayout {
         padding-left: ThemeTokens.space-2xs;

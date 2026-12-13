@@ -21,7 +21,7 @@ export component HudClassicPanel inherits VerticalLayout {
 
     // Header bar (22px inline + divider)
     HorizontalLayout {
-        height: 22px;
+        height: ThemeTokens.control-height-sm;
         padding-left: ThemeTokens.space-2xs;
         padding-right: ThemeTokens.space-2xs;
         spacing: ThemeTokens.space-sm;
@@ -49,14 +49,14 @@ export component HudClassicPanel inherits VerticalLayout {
                 font-size: ThemeTokens.font-sm;
                 font-weight: 700;
                 vertical-alignment: center;
-                min-width: 0;
+                min-width: 0px;
                 overflow: elide;
             }
         }
 
         Text {
             horizontal-stretch: 1;
-            min-width: 0;
+            min-width: 0px;
             overflow: elide;
             text: root.error-message != "" ? root.error-message : root.prompt-hint;
             color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.text-secondary;
@@ -84,10 +84,10 @@ export component HudClassicPanel inherits VerticalLayout {
 
     // Chord items list
     if !root.is-loading && root.items.length > 0 : VerticalLayout {
-        spacing: 2px;
+        spacing: ThemeTokens.space-3xs;
         for item in root.items : HorizontalLayout {
             spacing: ThemeTokens.space-sm;
-            height: 26px;
+            height: ThemeTokens.hud-item-height;
 
             KeycapBadge {
                 key-char: item.key;
@@ -112,7 +112,7 @@ export component HudClassicPanel inherits VerticalLayout {
                 font-size: ThemeTokens.font-sm;
                 font-weight: 600;
                 vertical-alignment: center;
-                min-width: 0;
+                min-width: 0px;
                 overflow: elide;
             }
 

@@ -9,13 +9,14 @@ export component TextField inherits Rectangle {
     out property <bool> has-focus: input.has-focus;
     callback edited(string);
     callback accepted(string);
+    callback escape-pressed();
 
     public function focus-input() {
         input.focus();
     }
 
     height: ThemeTokens.control-height-lg;
-    border-radius: ThemeTokens.radius-md;
+    border-radius: ThemeTokens.radius-sm;
     background: root.bg;
     border-width: input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
     border-color: input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
@@ -46,6 +47,13 @@ export component TextField inherits Rectangle {
         }
         accepted => {
             root.accepted(self.text);
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.escape-pressed();
+                return accept;
+            }
+            return reject;
         }
     }
 }

@@ -7,6 +7,7 @@ export component ActionButton inherits Rectangle {
     in property <length> btn-width: 80px;
     in property <length> btn-height: ThemeTokens.control-height-md;
     in property <string> accessible-name: label;
+    in property <bool> show-focus-ring: true;
     callback clicked();
 
     property <bool> is-solid: root.variant == "primary" || root.variant == "danger";
@@ -18,19 +19,22 @@ export component ActionButton inherits Rectangle {
     border-radius: ThemeTokens.radius-sm;
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
     background: root.disabled ? base-bg
-        : root.is-solid
-            ? (ta.pressed ? base-bg.darker(0.3) : ta.has-hover ? base-bg.darker(0.15) : base-bg)
-            : (ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : base-bg);
-    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : (root.is-solid ? 0px : ThemeTokens.border-width);
-    border-color: fs.has-focus ? ThemeTokens.focus-ring : (ta.pressed && root.variant == "secondary" ? ThemeTokens.text-secondary : ThemeTokens.border-subtle);
-    animate background { duration: ThemeTokens.duration-fast; }
-    animate border-color { duration: ThemeTokens.duration-fast; }
+        : root.variant == "primary"
+            ? (ta.pressed ? ThemeTokens.accent-pressed : ta.has-hover ? ThemeTokens.accent-hover : base-bg)
+            : root.variant == "danger"
+                ? (ta.pressed ? ThemeTokens.danger-pressed : ta.has-hover ? ThemeTokens.danger-hover : base-bg)
+                : (ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : base-bg);
+    border-width: (root.show-focus-ring && fs.has-focus) ? ThemeTokens.focus-ring-width : (root.is-solid ? 0px : ThemeTokens.border-width);
+    border-color: (root.show-focus-ring && fs.has-focus) ? ThemeTokens.focus-ring : (ta.pressed && root.variant == "secondary" ? ThemeTokens.text-secondary : ThemeTokens.border-subtle);
+    animate background { duration: ThemeTokens.duration-normal; }
+    animate border-color { duration: ThemeTokens.duration-normal; }
 
     accessible-role: button;
     accessible-label: root.accessible-name;
     accessible-enabled: !root.disabled;
 
     fs := FocusScope {
+        focus-on-click: false;
         enabled: !root.disabled;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
@@ -59,7 +63,6 @@ export component ActionButton inherits Rectangle {
         enabled: !root.disabled;
         mouse-cursor: root.disabled ? default : pointer;
         clicked => {
-            fs.focus();
             root.clicked();
         }
     }

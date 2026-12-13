@@ -8,13 +8,14 @@ export component SegmentedControl inherits Rectangle {
     callback selected(int);
 
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
-    height: root.item-height + 6px;
+    height: root.item-height + ThemeTokens.space-3xs * 2;
     background: ThemeTokens.bg-sunken;
     border-radius: ThemeTokens.radius-md;
-    border-width: ThemeTokens.border-width;
-    border-color: ThemeTokens.border-subtle;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
 
     fs := FocusScope {
+        focus-on-click: false;
         enabled: !root.disabled;
         key-pressed(event) => {
             if (event.text == Key.LeftArrow && root.active-index > 0) {
@@ -30,8 +31,8 @@ export component SegmentedControl inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding: 3px;
-        spacing: 3px;
+        padding: ThemeTokens.space-3xs;
+        spacing: ThemeTokens.space-3xs;
 
         for opt[idx] in root.options: Rectangle {
             horizontal-stretch: 1;
@@ -61,7 +62,6 @@ export component SegmentedControl inherits Rectangle {
                 enabled: !root.disabled;
                 mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
                 clicked => {
-                    fs.focus();
                     root.selected(idx);
                 }
             }

@@ -18,6 +18,7 @@ export component CustomDropdown inherits Rectangle {
     accessible-label: root.accessible-name;
 
     fs := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
                 popup.show();
@@ -39,7 +40,7 @@ export component CustomDropdown inherits Rectangle {
             font-weight: 600;
             vertical-alignment: center;
             horizontal-stretch: 1;
-            min-width: 0;
+            min-width: 0px;
             overflow: elide;
         }
         Text {
@@ -53,7 +54,6 @@ export component CustomDropdown inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            fs.focus();
             popup.show();
         }
     }
