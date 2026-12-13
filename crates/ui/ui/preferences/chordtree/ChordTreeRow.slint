@@ -75,7 +75,8 @@ component FlagChip inherits Rectangle {
 }
 
 export component ChordTreeRow inherits Rectangle {
-    in property <length> col-key-width: 148px;
+    in property <length> col-key-width: 112px;
+    property <int> visual-indent: Math.min(node.indent, 3);
     in property <length> col-type-width: 100px;
     in property <length> col-label-width: 140px;
     pure function is-modifier-key(k: string) -> bool {
@@ -144,7 +145,7 @@ export component ChordTreeRow inherits Rectangle {
     if node.is-group-footer : HorizontalLayout {
         width: 100%;
         height: ThemeTokens.control-height-md;
-        padding-left: node.indent * 20px;
+        padding-left: root.visual-indent * 20px;
         spacing: ThemeTokens.space-sm;
         alignment: start;
 
@@ -218,11 +219,11 @@ export component ChordTreeRow inherits Rectangle {
                 height: 100%;
                 spacing: ThemeTokens.space-2xs;
 
-                if node.indent > 0 : Rectangle {
-                    width: node.indent * 20px - ThemeTokens.space-2xs;
+                if root.visual-indent > 0 : Rectangle {
+                    width: root.visual-indent * 20px - ThemeTokens.space-2xs;
                     height: 100%;
                     Rectangle {
-                        x: (node.indent - 1) * 20px + 14px;
+                        x: (root.visual-indent - 1) * 20px + 14px;
                         width: ThemeTokens.divider-width;
                         height: 100%;
                         background: ThemeTokens.border-subtle;

@@ -15,7 +15,6 @@ export component AppPicker inherits Rectangle {
     in-out property <image> current-icon;
     in-out property <string> search-query: "";
     in property <string> accessible-name: current-value != "" ? current-value : "Select application";
-    property <bool> is-open: false;
     callback selected(string, string, image, bool);
     callback search-changed(string);
 
@@ -35,7 +34,6 @@ export component AppPicker inherits Rectangle {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
                 root.search-query = "";
                 root.search-changed("");
-                root.is-open = true;
                 popup.show();
                 return accept;
             }
@@ -79,7 +77,6 @@ export component AppPicker inherits Rectangle {
         clicked => {
             root.search-query = "";
             root.search-changed("");
-            root.is-open = true;
             popup.show();
         }
     }
@@ -118,7 +115,7 @@ export component AppPicker inherits Rectangle {
                     VerticalLayout {
                         spacing: ThemeTokens.space-3xs;
 
-                        if root.is-open && root.apps.length == 0 : Text {
+                        if root.apps.length == 0 : Text {
                             height: ThemeTokens.control-height-md;
                             text: "No matching applications";
                             color: ThemeTokens.text-secondary;
@@ -127,7 +124,7 @@ export component AppPicker inherits Rectangle {
                             vertical-alignment: center;
                         }
 
-                        for app in (root.is-open ? root.apps : []) : Rectangle {
+                        for app in root.apps : Rectangle {
                             height: ThemeTokens.control-height-md;
                             border-radius: ThemeTokens.radius-sm;
                             background: app-ta.has-hover ? ThemeTokens.accent : transparent;
@@ -161,7 +158,6 @@ export component AppPicker inherits Rectangle {
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.selected(app.name, app.exec, app.icon, app.is-terminal);
-                                    root.is-open = false;
                                     popup.close();
                                 }
                             }

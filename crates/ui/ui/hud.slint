@@ -86,6 +86,7 @@ export component HudWindow inherits Window {
                     breadcrumb: root.breadcrumb;
                     action-label: root.confirm-label;
                     action-command: root.confirm-command;
+                    error-message: root.error-message;
                     confirmed => { root.confirmed(); }
                     cancelled => { root.confirm-cancelled(); }
                 }
@@ -108,6 +109,7 @@ export component HudWindow inherits Window {
                     width: 100%;
                     breadcrumb: root.breadcrumb;
                     prompt-label: root.input-prompt;
+                    error-message: root.error-message;
                     input-value <=> root.input-value;
                     submitted(text) => { root.input-submitted(text); }
                     cancelled => { root.input-cancelled(); }

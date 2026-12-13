@@ -32,8 +32,8 @@ export component ImportModal inherits Rectangle {
         }
 
         Rectangle {
-            width: 580px;
-            height: 440px;
+            width: Math.min(580px, parent.width - ThemeTokens.space-xl);
+            height: Math.min(440px, parent.height - ThemeTokens.space-xl);
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             border-radius: ThemeTokens.radius-lg;

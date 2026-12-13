@@ -5,6 +5,7 @@ import { TextField } from "../components/TextField.slint";
 export component HudInputPanel inherits VerticalLayout {
     in property <string> breadcrumb: "[root]";
     in property <string> prompt-label: "Input";
+    in property <string> error-message: "";
     in-out property <string> input-value: "";
     callback submitted(string);
     callback cancelled();
@@ -47,6 +48,13 @@ export component HudInputPanel inherits VerticalLayout {
         accessible-name: root.prompt-label;
         accepted(val) => { root.submitted(val); }
         escape-pressed => { root.cancelled(); }
+    }
+
+    if root.error-message != "" : Text {
+        text: root.error-message;
+        color: ThemeTokens.danger;
+        font-size: ThemeTokens.font-xs;
+        wrap: word-wrap;
     }
 
     Text {

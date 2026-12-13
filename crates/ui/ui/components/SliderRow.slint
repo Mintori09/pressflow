@@ -121,7 +121,9 @@ export component SliderRow inherits HorizontalLayout {
         border-color: ThemeTokens.border-subtle;
 
         Text {
-            text: Math.round(root.value) + root.unit;
+            text: (root.snap-step > 0.0 && root.snap-step < 1.0
+                ? (Math.round(root.value * 10) / 10)
+                : Math.round(root.value)) + root.unit;
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-xs;
             font-weight: 600;

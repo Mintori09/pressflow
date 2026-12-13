@@ -23,12 +23,62 @@ export component AnchorGrid inherits Rectangle {
         { id: "bottom-right", glyph: "↘", label: "Bottom Right" },
     ];
 
+    property <int> selected-idx: root.effective-anchor == "top-left" ? 0
+        : root.effective-anchor == "top" ? 1
+        : root.effective-anchor == "top-right" ? 2
+        : root.effective-anchor == "left" ? 3
+        : root.effective-anchor == "center" ? 4
+        : root.effective-anchor == "right" ? 5
+        : root.effective-anchor == "bottom-left" ? 6
+        : root.effective-anchor == "bottom-right" ? 8
+        : 7;
+
+    function select-by-index(idx: int) {
+        let clamped = Math.clamp(idx, 0, 8);
+        let next-id = clamped == 0 ? "top-left"
+            : clamped == 1 ? "top"
+            : clamped == 2 ? "top-right"
+            : clamped == 3 ? "left"
+            : clamped == 4 ? "center"
+            : clamped == 5 ? "right"
+            : clamped == 6 ? "bottom-left"
+            : clamped == 8 ? "bottom-right"
+            : "bottom";
+        root.selected-anchor = next-id;
+        root.anchor-changed(next-id);
+    }
+
     width: ThemeTokens.control-height-sm * 3 + ThemeTokens.space-3xs * 2 + ThemeTokens.space-2xs * 2;
     height: ThemeTokens.control-height-sm * 3 + ThemeTokens.space-3xs * 2 + ThemeTokens.space-2xs * 2;
     border-radius: ThemeTokens.radius-md;
     background: ThemeTokens.bg-sunken;
-    border-width: ThemeTokens.border-width;
-    border-color: ThemeTokens.border-subtle;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            let row = Math.floor(root.selected-idx / 3);
+            let col = Math.mod(root.selected-idx, 3);
+            if (event.text == Key.LeftArrow && col > 0) {
+                root.select-by-index(row * 3 + (col - 1));
+                return accept;
+            }
+            if (event.text == Key.RightArrow && col < 2) {
+                root.select-by-index(row * 3 + (col + 1));
+                return accept;
+            }
+            if (event.text == Key.UpArrow && row > 0) {
+                root.select-by-index((row - 1) * 3 + col);
+                return accept;
+            }
+            if (event.text == Key.DownArrow && row < 2) {
+                root.select-by-index((row + 1) * 3 + col);
+                return accept;
+            }
+            return reject;
+        }
+    }
 
     GridLayout {
         padding: ThemeTokens.space-2xs;

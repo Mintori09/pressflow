@@ -1,0 +1,58 @@
+import { ThemeTokens } from "../tokens.slint";
+
+export component ValidationWarningsBanner inherits Rectangle {
+    in property <[string]> warnings: [];
+    property <bool> expanded: false;
+
+    border-radius: ThemeTokens.radius-md;
+    background: ThemeTokens.accent-subtle;
+    border-width: ThemeTokens.border-width;
+    border-color: ThemeTokens.accent-border-subtle;
+
+    VerticalLayout {
+        padding: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        Rectangle {
+            height: ThemeTokens.control-height-xs;
+            accessible-role: button;
+            accessible-label: root.expanded ? "Hide validation warnings" : "Show validation warnings";
+
+            HorizontalLayout {
+                spacing: ThemeTokens.space-xs;
+                alignment: space-between;
+
+                Text {
+                    text: root.warnings.length + " configuration warning(s)";
+                    color: ThemeTokens.accent-text;
+                    font-size: ThemeTokens.font-sm;
+                    font-weight: ThemeTokens.font-weight-semibold;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.expanded ? "Hide ▴" : "Details ▾";
+                    color: ThemeTokens.accent-text;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: ThemeTokens.font-weight-semibold;
+                    vertical-alignment: center;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.expanded = !root.expanded; }
+            }
+        }
+
+        if root.expanded : VerticalLayout {
+            spacing: ThemeTokens.space-3xs;
+            for warn in root.warnings : Text {
+                text: "• " + warn;
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-xs;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

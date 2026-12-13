@@ -6,6 +6,7 @@ export component HudConfirmPanel inherits VerticalLayout {
     in property <string> breadcrumb: "[root]";
     in property <string> action-label: "";
     in property <string> action-command: "";
+    in property <string> error-message: "";
     callback confirmed();
     callback cancelled();
 
@@ -66,6 +67,13 @@ export component HudConfirmPanel inherits VerticalLayout {
                 overflow: elide;
             }
         }
+    }
+
+    if root.error-message != "" : Text {
+        text: root.error-message;
+        color: ThemeTokens.danger;
+        font-size: ThemeTokens.font-xs;
+        wrap: word-wrap;
     }
 
     // Keyboard listener + Yes / No buttons
