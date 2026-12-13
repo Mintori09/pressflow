@@ -1,5 +1,5 @@
 use std::{
-    env::{self},
+    env,
     fmt::Display,
     fs,
     io::{self, IsTerminal},
@@ -8,15 +8,56 @@ use std::{
 
 use indexmap::IndexMap;
 
-use crate::error::ConfigError;
-
 use crate::{
+    error::ConfigError,
     key_binding::KeyBinding,
     model::{ChordNode, Config},
 };
 
 const VALID_PREFIXES: &[&str] = &[
     "app:", "cmd:", "snippet:", "key:", "wm:", "media:", "volume:", "http://", "https://",
+];
+
+const VALID_MEDIA_ACTIONS: &[&str] = &[
+    "play_pause",
+    "play",
+    "pause",
+    "next",
+    "previous",
+    "stop",
+    "mute",
+];
+
+const VALID_VOLUME_ACTIONS: &[&str] = &["up", "down", "toggle_mute", "mute", "unmute", "set"];
+
+const VALID_WM_ACTIONS: &[&str] = &[
+    "focus_left",
+    "focus_right",
+    "focus_up",
+    "focus_down",
+    "move_left",
+    "move_right",
+    "move_up",
+    "move_down",
+    "resize_grow_width",
+    "resize_shrink_width",
+    "resize_grow_height",
+    "resize_shrink_height",
+    "toggle_floating",
+    "toggle_fullscreen",
+    "move_next_desktop",
+    "move_prev_desktop",
+    "move_last_desktop",
+    "move_to_desktop",
+    "move_next_desktop_silent",
+    "move_prev_desktop_silent",
+    "move_to_desktop_silent",
+    "switch_next_desktop",
+    "switch_prev_desktop",
+    "switch_last_desktop",
+    "switch_to_desktop",
+    "move_next_monitor",
+    "move_prev_monitor",
 ];
 
 #[derive(Debug, Clone)]
@@ -32,21 +73,23 @@ pub struct ValidateReport {
     pub errors: Vec<Diagnostic>,
 }
 
-impl ValidateReport {
-    fn error(&mut self, key: impl Into<String>, message: impl Into<String>, help: Option<&str>) {
-        self.errors.push(Diagnostic {
+impl Diagnostic {
+    fn new(key: impl Into<String>, message: impl Into<String>, help: Option<&str>) -> Self {
+        Self {
             key: key.into(),
             message: message.into(),
             help: help.map(str::to_string),
-        });
+        }
+    }
+}
+
+impl ValidateReport {
+    fn error(&mut self, key: impl Into<String>, message: impl Into<String>, help: Option<&str>) {
+        self.errors.push(Diagnostic::new(key, message, help));
     }
 
     fn warning(&mut self, key: impl Into<String>, message: impl Into<String>, help: Option<&str>) {
-        self.warnings.push(Diagnostic {
-            key: key.into(),
-            message: message.into(),
-            help: help.map(str::to_string),
-        });
+        self.warnings.push(Diagnostic::new(key, message, help));
     }
 }
 
@@ -119,14 +162,7 @@ pub fn validate(config: &Config) -> ValidateReport {
         1,
         10,
     );
-    check_between(
-        &mut report,
-        "behavior.cheatsheet_delay_ms",
-        config.behavior.cheatsheet_delay_ms,
-        0,
-        10_000,
-        1000,
-    );
+    // cheatsheet_delay_ms is u64 (>= 0); no upper cap required for numeric input.
 
     if config.behavior.default_terminal.trim().is_empty() {
         report.error(
@@ -139,6 +175,46 @@ pub fn validate(config: &Config) -> ValidateReport {
     validate_nodes(&config.keys, "keys", &mut report);
 
     report
+}
+
+fn validate_action_payload(node_path: &str, command: &str, report: &mut ValidateReport) {
+    if let Some(arg) = command.strip_prefix("media:") {
+        if !VALID_MEDIA_ACTIONS.contains(&arg) {
+            report.error(
+                node_path,
+                format!("{node_path}: unknown media action '{arg}'"),
+                Some("Use one of: play_pause, play, pause, next, previous, stop, mute."),
+            );
+        }
+    } else if let Some(arg) = command.strip_prefix("volume:") {
+        let mut parts = arg.split(':');
+        let op = parts.next().unwrap_or("");
+        let step = parts.next();
+        let extra = parts.next();
+        if !VALID_VOLUME_ACTIONS.contains(&op) || extra.is_some() {
+            report.error(
+                node_path,
+                format!("{node_path}: invalid volume action '{arg}'"),
+                Some("Use up[:step], down[:step], set:<value>, toggle_mute, mute, or unmute."),
+            );
+        } else if let Some(step_str) = step
+            && (!matches!(op, "up" | "down" | "set") || step_str.parse::<u32>().is_err())
+        {
+            report.error(
+                node_path,
+                format!("{node_path}: invalid volume step '{step_str}'"),
+                Some("Provide a non-negative integer step for up, down, or set."),
+            );
+        }
+    } else if let Some(arg) = command.strip_prefix("wm:")
+        && !VALID_WM_ACTIONS.contains(&arg)
+    {
+        report.error(
+            node_path,
+            format!("{node_path}: unknown wm action '{arg}'"),
+            None,
+        );
+    }
 }
 
 fn validate_nodes(
@@ -164,10 +240,23 @@ fn validate_nodes(
                     );
                 }
 
-                if action.options.terminal && !action.command.starts_with("cmd:") {
+                validate_action_payload(&node_path, action.command.trim(), report);
+
+                if action.options.terminal
+                    && !action.command.starts_with("cmd:")
+                    && !action.command.starts_with("app:")
+                {
                     report.warning(
                         &node_path,
-                        format!("{node_path}: 'terminal' only applies to cmd: actions"),
+                        format!("{node_path}: 'terminal' only applies to app: and cmd: actions"),
+                        None,
+                    );
+                }
+
+                if action.options.focus && !action.command.starts_with("app:") {
+                    report.warning(
+                        &node_path,
+                        format!("{node_path}: 'focus' only applies to app: actions"),
                         None,
                     );
                 }
@@ -202,14 +291,15 @@ fn validate_nodes(
     }
 }
 
-pub(crate) struct Colors {
-    pub(crate) red: &'static str,
+#[derive(Default)]
+struct Colors {
+    red: &'static str,
     yellow: &'static str,
     green: &'static str,
     cyan: &'static str,
     bold: &'static str,
     dim: &'static str,
-    pub(crate) reset: &'static str,
+    reset: &'static str,
 }
 
 const ANSI: Colors = Colors {
@@ -222,27 +312,17 @@ const ANSI: Colors = Colors {
     reset: "\x1b[0m",
 };
 
-const PLAIN: Colors = Colors {
-    red: "",
-    yellow: "",
-    green: "",
-    cyan: "",
-    bold: "",
-    dim: "",
-    reset: "",
-};
-
 impl Colors {
-    pub(crate) fn detect() -> Self {
+    fn detect() -> Self {
         if io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
             ANSI
         } else {
-            PLAIN
+            Self::default()
         }
     }
 }
 
-fn find_key_span<'a>(content: &'a str, key_path: &str) -> Option<(usize, usize, usize, &'a str)> {
+fn find_key_span(content: &str, key_path: &str) -> Option<(usize, usize)> {
     let (target_section, target_key) = key_path.rsplit_once('.')?;
     let mut current_section = "";
 
@@ -251,18 +331,15 @@ fn find_key_span<'a>(content: &'a str, key_path: &str) -> Option<(usize, usize, 
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            current_section = trimmed[1..trimmed.len() - 1].trim();
+        if let Some(section) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            current_section = section.trim();
             continue;
         }
         if current_section == target_section
             && let Some(eq_pos) = line.find('=')
+            && line[..eq_pos].trim() == target_key
         {
-            let lhs = line[..eq_pos].trim();
-            if lhs == target_key {
-                let col = line.find(target_key)? + 1;
-                return Some((idx + 1, col, target_key.len(), line));
-            }
+            return Some((idx + 1, line.find(target_key)? + 1));
         }
     }
     None
@@ -276,29 +353,16 @@ fn print_diagnostic(is_error: bool, diag: &Diagnostic, content: &str, c: &Colors
     };
 
     let loc = find_key_span(content, &diag.key)
-        .map(|(line_no, col, _, _)| {
-            format!(
-                "{dim}[{line_no}:{col}]{reset} ",
-                dim = c.dim,
-                reset = c.reset
-            )
-        })
+        .map(|(line_no, col)| format!("{}[{line_no}:{col}]{} ", c.dim, c.reset))
         .unwrap_or_default();
 
     eprintln!(
-        "  {color}{badge}{reset} {loc}{bold}{}{reset}",
-        diag.message,
-        reset = c.reset,
-        bold = c.bold
+        "  {color}{badge}{} {loc}{}{}{}",
+        c.reset, c.bold, diag.message, c.reset
     );
 
     if let Some(help) = &diag.help {
-        eprintln!(
-            "    {cyan}help:{reset} {dim}{help}{reset}",
-            cyan = c.cyan,
-            dim = c.dim,
-            reset = c.reset
-        );
+        eprintln!("    {}help:{} {}{help}{}", c.cyan, c.reset, c.dim, c.reset);
     }
 }
 
@@ -311,13 +375,12 @@ impl Config {
             eprintln!("{}×{} Failed to read '{}': {e}", c.red, c.reset, tilde_path);
         })?;
 
-        let config: Config = toml::from_str(&content).inspect_err(|e| {
+        let config: Config = toml::from_str(&content).map_err(|e| {
             eprintln!(
                 "{}×{} Invalid TOML in '{}':\n{e}",
-                c.red,
-                c.reset,
-                path.display()
+                c.red, c.reset, tilde_path
             );
+            ConfigError::from_toml(e, &content)
         })?;
 
         let report = validate(&config);
@@ -340,64 +403,49 @@ impl Config {
                 tilde_path,
                 c.reset
             );
-            let messages: Vec<&str> = report.errors.iter().map(|e| e.message.as_str()).collect();
-            return Err(ConfigError::Validation(messages.join("; ")));
+            return Err(ConfigError::Validation(report.errors));
         }
 
-        if report.warnings.is_empty() {
-            println!(
-                "{}✓{} Config is valid: {}{}{}",
-                c.green, c.reset, c.bold, tilde_path, c.reset
-            );
+        let (prefix, warn_suffix) = if report.warnings.is_empty() {
+            ("", String::new())
         } else {
-            println!(
-                "\n{}✓{} Config is valid ({}{} warning(s){}): {}{}{}",
-                c.green,
-                c.reset,
-                c.yellow,
-                report.warnings.len(),
-                c.reset,
-                c.bold,
-                tilde_path,
-                c.reset
-            );
-        }
+            (
+                "\n",
+                format!(
+                    " ({}{} warning(s){})",
+                    c.yellow,
+                    report.warnings.len(),
+                    c.reset
+                ),
+            )
+        };
+        println!(
+            "{prefix}{}✓{} Config is valid{warn_suffix}: {}{}{}",
+            c.green, c.reset, c.bold, tilde_path, c.reset
+        );
 
         Ok(config)
     }
 
-    fn expand_tilde(path: &Path) -> Option<PathBuf> {
-        let rest = path.strip_prefix("~").ok()?;
-        let home = Self::home_dir()?;
-
-        Some(home.join(rest))
-    }
-
-    #[allow(dead_code)]
-    fn to_full_path(path: PathBuf) -> io::Result<PathBuf> {
-        let expanded = Self::expand_tilde(&path).unwrap_or(path);
-        path::absolute(&expanded)
-    }
-
     fn to_tilde_path(path: &Path) -> io::Result<PathBuf> {
-        let expanded = Self::expand_tilde(path).unwrap_or_else(|| path.to_path_buf());
+        let home = env::var_os("HOME")
+            .or_else(|| env::var_os("USERPROFILE"))
+            .map(PathBuf::from);
+        let expanded = path
+            .strip_prefix("~")
+            .ok()
+            .and_then(|rest| home.as_ref().map(|h| h.join(rest)))
+            .unwrap_or_else(|| path.to_path_buf());
         let abs_path = path::absolute(&expanded)?;
 
-        let Some(home) = Self::home_dir() else {
+        let Some(home) = home else {
             return Ok(abs_path);
         };
-
-        match abs_path.strip_prefix(&home) {
-            Ok(rest) if rest.as_os_str().is_empty() => Ok(PathBuf::from("~")),
-            Ok(rest) => Ok(Path::new("~").join(rest)),
-            Err(_) => Ok(abs_path),
-        }
-    }
-
-    fn home_dir() -> Option<PathBuf> {
-        env::var_os("HOME")
-            .or_else(|| env::var_os("USERPROFILE"))
-            .map(PathBuf::from)
+        Ok(match abs_path.strip_prefix(&home) {
+            Ok(rest) if rest.as_os_str().is_empty() => PathBuf::from("~"),
+            Ok(rest) => Path::new("~").join(rest),
+            Err(_) => abs_path,
+        })
     }
 }
 
@@ -416,9 +464,49 @@ mod tests {
             ChordNode::Action(a) => assert!(a.options.focus),
             _ => panic!("t should be action"),
         }
-        let ChordNode::Group(m) = c.keys.values().last().unwrap() else { panic!() };
+        let ChordNode::Group(m) = c.keys.values().last().unwrap() else {
+            panic!()
+        };
         assert_eq!(m.label, "Media & Audio");
-        let ChordNode::Group(s) = m.children.values().find(|n| matches!(n, ChordNode::Group(_))).unwrap() else { panic!() };
+        let ChordNode::Group(s) = m
+            .children
+            .values()
+            .find(|n| matches!(n, ChordNode::Group(_)))
+            .unwrap()
+        else {
+            panic!()
+        };
         assert_eq!(s.label, "Media");
+    }
+
+    #[test]
+    fn terminal_and_focus_option_warnings() {
+        let cfg: Config = toml::from_str(
+            r#"
+            [keys]
+            a = ["app:htop", "Htop", { terminal = true, focus = true }]
+            c = ["cmd:ls", "List", { terminal = true, focus = true }]
+            m = ["media:play_pause", "Play", { terminal = true }]
+            "#,
+        )
+        .unwrap();
+        let report = validate(&cfg);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert_eq!(report.warnings.len(), 2, "{:?}", report.warnings);
+    }
+
+    #[test]
+    fn invalid_media_volume_wm_rejected() {
+        let cfg: Config = toml::from_str(
+            r#"
+            [keys]
+            a = ["media:rewind", "Rewind"]
+            b = ["volume:up:abc", "Vol"]
+            c = ["wm:fly_away", "Fly"]
+            "#,
+        )
+        .unwrap();
+        let report = validate(&cfg);
+        assert_eq!(report.errors.len(), 3, "{:?}", report.errors);
     }
 }
