@@ -5,31 +5,39 @@ export global ThemeTokens {
     in-out property <length> hud-border-width: 1px;
     out property <length> border-width: 1px;
     // Derived from corner-radius so nested HUD elements follow the user setting.
-    out property <length> corner-radius-inner: min(corner-radius * 0.67, 16px);
     out property <length> corner-radius-small: min(corner-radius * 0.34, 8px);
     in-out property <float> background-opacity: 0.85;
 
     // Surface & Borders
-    out property <color> bg-primary: dark-mode ? #18181b : #ffffff;
-    out property <color> bg-secondary: dark-mode ? #27272a : #f4f4f5;
-    out property <color> bg-elevated: dark-mode ? #09090b : #fafafa;
-    out property <color> border-subtle: dark-mode ? #3f3f46 : #e4e4e7;
-    out property <color> border-strong: dark-mode ? #71717a : #a1a1aa;
+    out property <color> bg-primary: dark-mode ? #141519 : #f5f6f8;
+    out property <color> bg-elevated: dark-mode ? #1c1e24 : #ffffff;
+    out property <color> bg-secondary: dark-mode ? #252830 : #eceef2;
+    out property <color> bg-sunken: dark-mode ? #0f1014 : #e6e9ef;
+    out property <color> bg-hover: dark-mode ? #ffffff.with-alpha(0.055) : #0f172a.with-alpha(0.045);
+    out property <color> bg-control-hover: dark-mode ? #2f333d : #e2e5ec;
+    out property <color> bg-control-pressed: dark-mode ? #1e2128 : #d5d9e2;
+    out property <color> border-subtle: dark-mode ? #ffffff.with-alpha(0.08) : #0f172a.with-alpha(0.09);
+    out property <color> border-strong: dark-mode ? #ffffff.with-alpha(0.16) : #0f172a.with-alpha(0.18);
 
     // Typography
     out property <color> text-primary: dark-mode ? #f4f4f5 : #18181b;
     out property <color> text-secondary: dark-mode ? #a1a1aa : #71717a;
+    out property <color> text-muted: dark-mode ? #6b7280 : #9ca3af;
 
     // Keycap & Accent
     out property <color> keycap-bg: dark-mode ? #27272a : #f4f4f5;
     out property <color> keycap-bevel: dark-mode ? #3f3f46 : #d4d4d8;
     out property <color> keycap-fg: dark-mode ? #ffffff : #18181b;
     out property <color> accent: dark-mode ? #3584e4 : #2563eb;
+    out property <color> accent-text: dark-mode ? #60a5fa : #2563eb;
     out property <color> accent-fg: #ffffff;
-    out property <color> danger: #ef4444;
+    out property <color> danger: dark-mode ? #f87171 : #dc2626;
     out property <color> accent-subtle: accent.with-alpha(0.18);
+    out property <color> accent-subtle-strong: accent.with-alpha(0.25);
     out property <color> accent-border-subtle: accent.with-alpha(0.4);
     out property <color> danger-subtle: danger.with-alpha(0.15);
+    out property <color> danger-border: danger.with-alpha(0.35);
+    out property <color> success: dark-mode ? #4ade80 : #16a34a;
     out property <color> scrim: #000000.with-alpha(0.55);
     out property <color> icon-backdrop: #ffffff;
     out property <color> focus-ring: accent;
@@ -46,31 +54,34 @@ export global ThemeTokens {
 
     // Radius scale for controls and panels. (The HUD container corner radius is
     // user-scaled through `corner-radius` and its derived inner/small values.)
-    out property <length> radius-sm: 4px;
+    out property <length> radius-sm: 5px;
     out property <length> radius-md: 8px;
-    out property <length> radius-lg: 12px;
+    out property <length> radius-lg: 10px;
 
     // Opacity
     out property <float> opacity-disabled: 0.45;
 
     // Component metrics (heights & icon sizes reused across the UI)
     out property <length> control-height-xs: 16px;
-    out property <length> control-height-sm: 26px;
-    out property <length> control-height-md: 28px;
-    out property <length> control-height-lg: 30px;
-    out property <length> row-height: 34px;
+    out property <length> control-height-sm: 22px;
+    out property <length> control-height-md: 24px;
+    out property <length> control-height-lg: 26px;
+    out property <length> row-height: 30px;
     out property <length> icon-size-sm: 16px;
     out property <length> icon-size-md: 18px;
-    out property <length> icon-size-lg: 20px;
-    out property <length> icon-size-xl: 24px;
     out property <length> divider-width: 1px;
 
+    // HUD-specific metrics
+    out property <length> hud-item-height: 24px;
+    out property <length> hud-keycap-height: 20px;
+    out property <length> hud-keycap-min-width: 22px;
+    out property <length> hud-bevel: 1.5px;
+
     // Font size scale
-    out property <length> font-xs: 10px;
-    out property <length> font-sm: 11px;
+    out property <length> font-xs: 10.5px;
+    out property <length> font-sm: 11.5px;
     out property <length> font-md: 12px;
-    out property <length> font-lg: 14px;
-    out property <length> font-xl: 16px;
+    out property <length> font-lg: 13.5px;
 
     // Motion durations (<= 300ms)
     out property <duration> duration-fast: 80ms;

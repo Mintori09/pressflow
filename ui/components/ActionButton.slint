@@ -20,7 +20,7 @@ export component ActionButton inherits Rectangle {
     background: root.disabled ? base-bg
         : root.is-solid
             ? (ta.pressed ? base-bg.darker(0.3) : ta.has-hover ? base-bg.darker(0.15) : base-bg)
-            : (ta.pressed ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover ? ThemeTokens.border-subtle : base-bg);
+            : (ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : base-bg);
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : (root.is-solid ? 0px : ThemeTokens.border-width);
     border-color: fs.has-focus ? ThemeTokens.focus-ring : (ta.pressed && root.variant == "secondary" ? ThemeTokens.text-secondary : ThemeTokens.border-subtle);
     animate background { duration: ThemeTokens.duration-fast; }
@@ -51,6 +51,7 @@ export component ActionButton inherits Rectangle {
         font-weight: root.variant == "primary" ? 700 : 600;
         horizontal-alignment: center;
         vertical-alignment: center;
+        overflow: elide;
         animate y { duration: ThemeTokens.duration-fast; }
     }
 

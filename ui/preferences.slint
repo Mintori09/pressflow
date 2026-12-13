@@ -10,6 +10,7 @@ export { TreeNodeItem, DesktopAppItem, ThemeTokens }
 
 export component PreferencesWindow inherits Window {
     in-out property <int> active-tab: 0;
+    changed active-tab => { root.drag-active = false; }
     in-out property <string> color-scheme: "system";
     in-out property <string> hud-layout: "classic";
     in-out property <float> corner-radius: 12.0;
@@ -106,20 +107,27 @@ export component PreferencesWindow inherits Window {
     callback export-all();
     callback export-node(int);
 
+    function sync-dark-mode() {
+        ThemeTokens.dark-mode = root.color-scheme == "system" ? root.system-is-dark : (root.color-scheme == "dark");
+    }
+
+    changed color-scheme => { root.sync-dark-mode(); }
+    changed system-is-dark => { root.sync-dark-mode(); }
     changed corner-radius => { ThemeTokens.corner-radius = root.corner-radius * 1px; }
     changed border-width => { ThemeTokens.hud-border-width = root.border-width * 1px; }
     changed window-opacity => { ThemeTokens.background-opacity = root.window-opacity / 100.0; }
     init => {
+        root.sync-dark-mode();
         ThemeTokens.corner-radius = root.corner-radius * 1px;
         ThemeTokens.hud-border-width = root.border-width * 1px;
         ThemeTokens.background-opacity = root.window-opacity / 100.0;
     }
 
     title: "Pressflow preferences";
-    min-width: 760px;
-    min-height: 480px;
-    preferred-width: 860px;
-    preferred-height: 580px;
+    min-width: 680px;
+    min-height: 460px;
+    preferred-width: 760px;
+    preferred-height: 480px;
     background: ThemeTokens.bg-primary;
 
     VerticalLayout {
@@ -130,10 +138,11 @@ export component PreferencesWindow inherits Window {
         Rectangle {
             height: tab-bar.preferred-height;
             tab-bar := SegmentedControl {
-                width: Math.min(parent.width, 520px);
+                width: Math.min(parent.width, 360px);
                 x: (parent.width - self.width) / 2;
                 options: ["Appearance", "Behavior", "Chords"];
-                active-index <=> root.active-tab;
+                active-index: root.active-tab;
+                selected(idx) => { root.active-tab = idx; }
                 item-height: 24px;
             }
         }
@@ -158,7 +167,6 @@ export component PreferencesWindow inherits Window {
                     root.hud-anchor = a;
                 }
                 scheme-changed(m) => {
-                    ThemeTokens.dark-mode = m == "system" ? root.system-is-dark : (m == "dark");
                     root.scheme-changed(m);
                 }
                 layout-changed(l) => {
@@ -242,12 +250,25 @@ export component PreferencesWindow inherits Window {
             spacing: ThemeTokens.space-sm;
             height: ThemeTokens.control-height-md;
 
-            Text {
-                text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
-                color: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.text-secondary;
-                font-size: ThemeTokens.font-sm;
-                vertical-alignment: center;
+            HorizontalLayout {
                 horizontal-stretch: 1;
+                spacing: ThemeTokens.space-xs;
+                alignment: start;
+
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 3.5px;
+                    background: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.success;
+                }
+
+                Text {
+                    text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
+                    color: root.has-unsaved-changes ? ThemeTokens.accent-text : ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-sm;
+                    vertical-alignment: center;
+                }
             }
 
             ActionButton {

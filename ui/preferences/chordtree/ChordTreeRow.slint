@@ -13,9 +13,9 @@ component TerminalToggle inherits Rectangle {
     width: 56px;
     height: ThemeTokens.control-height-md;
     border-radius: ThemeTokens.radius-sm;
-    background: root.active ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
+    background: root.active ? ThemeTokens.accent-subtle : ThemeTokens.bg-primary;
     border-width: ThemeTokens.border-width;
-    border-color: root.active ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
+    border-color: root.active ? ThemeTokens.accent-border-subtle : ThemeTokens.border-subtle;
     accessible-role: button;
     accessible-label: root.active ? "Disable terminal launch" : "Enable terminal launch";
 
@@ -41,9 +41,9 @@ component FlagChip inherits Rectangle {
 
     height: ThemeTokens.control-height-md;
     border-radius: ThemeTokens.radius-sm;
-    background: ThemeTokens.accent.with-alpha(0.18);
+    background: ThemeTokens.accent-subtle;
     border-width: ThemeTokens.border-width;
-    border-color: ThemeTokens.accent.with-alpha(0.4);
+    border-color: ThemeTokens.accent-border-subtle;
     accessible-role: button;
     accessible-label: root.accessible-name;
 
@@ -54,14 +54,14 @@ component FlagChip inherits Rectangle {
 
         Text {
             text: root.label;
-            color: ThemeTokens.accent;
+            color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-sm;
             font-weight: 600;
             vertical-alignment: center;
         }
         Text {
             text: "×";
-            color: ThemeTokens.accent;
+            color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-sm;
             font-weight: 700;
             vertical-alignment: center;
@@ -75,9 +75,9 @@ component FlagChip inherits Rectangle {
 }
 
 export component ChordTreeRow inherits Rectangle {
-    in property <length> col-key-width: 140px;
-    in property <length> col-type-width: 116px;
-    in property <length> col-label-width: 180px;
+    in property <length> col-key-width: 148px;
+    in property <length> col-type-width: 100px;
+    in property <length> col-label-width: 140px;
     pure function is-modifier-key(k: string) -> bool {
         return k == Key.Control || k == Key.ControlR || k == Key.Shift || k == Key.ShiftR
             || k == Key.Alt || k == Key.AltGr || k == Key.Meta || k == Key.MetaR
@@ -98,6 +98,11 @@ export component ChordTreeRow inherits Rectangle {
     in property <int> drop-into-idx: -1;
     in property <length> layout-origin-x: 0px;
     in property <length> layout-origin-y: 0px;
+    property <bool> is-builtin-type: node.action-type == "Application" || node.action-type == "Command"
+        || node.action-type == "WM" || node.action-type == "URL" || node.action-type == "Media"
+        || node.action-type == "Volume" || node.action-type == "Key" || node.action-type == "Snippet";
+    property <[string]> plugin-options: (!node.is-group && !root.is-builtin-type)
+        ? root.plugin-action-options(node.action-type) : [];
     in-out property <bool> drag-active: false;
     in-out property <int> drag-src-idx: -1;
     in-out property <int> recording-key-idx: -1;
@@ -127,16 +132,76 @@ export component ChordTreeRow inherits Rectangle {
     callback drag-drop(int, length, length);
     callback drag-cancel();
 
-    height: (node.visible && node.matches-filter) ? ThemeTokens.row-height : 0px;
-    visible: node.visible && node.matches-filter;
+    height: (node.is-group-footer && !root.drag-active) ? 24px : ((node.visible && node.matches-filter && !node.is-group-footer) ? ThemeTokens.row-height : 0px);
+    visible: node.is-group-footer ? !root.drag-active : (node.visible && node.matches-filter);
     clip: true;
     border-radius: ThemeTokens.radius-sm;
     background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent.with-alpha(0.14) : transparent;
     border-width: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.focus-ring-width : 0px;
-    border-color: ThemeTokens.accent;
+    border-color: ThemeTokens.accent-text;
     opacity: (root.drag-active && idx >= root.drag-src-idx && idx < root.drag-src-end) ? 0.4 : 1.0;
 
-    HorizontalLayout {
+    if node.is-group-footer : HorizontalLayout {
+        width: 100%;
+        height: 24px;
+        padding-left: node.indent * 20px;
+        spacing: ThemeTokens.space-sm;
+        alignment: start;
+
+        Rectangle {
+            width: 2px;
+            height: 16px;
+            y: 4px;
+            border-radius: 1px;
+            background: ThemeTokens.accent-border-subtle;
+        }
+
+        Rectangle {
+            height: 20px;
+            y: 2px;
+            width: add-act-lbl.preferred-width + ThemeTokens.space-md;
+            border-radius: ThemeTokens.radius-sm;
+            background: add-act-ta.has-hover ? ThemeTokens.bg-hover : transparent;
+
+            add-act-lbl := Text {
+                text: "+ Add Action";
+                color: ThemeTokens.accent-text;
+                font-size: ThemeTokens.font-xs;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            add-act-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.add-child-action(node.footer-group-idx); }
+            }
+        }
+
+        Rectangle {
+            height: 20px;
+            y: 2px;
+            width: add-grp-lbl.preferred-width + ThemeTokens.space-md;
+            border-radius: ThemeTokens.radius-sm;
+            background: add-grp-ta.has-hover ? ThemeTokens.bg-hover : transparent;
+
+            add-grp-lbl := Text {
+                text: "+ Add Group";
+                color: ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-xs;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            add-grp-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.add-child-group(node.footer-group-idx); }
+            }
+        }
+    }
+
+    if !node.is-group-footer : HorizontalLayout {
         y: ThemeTokens.space-3xs;
         width: 100%;
         height: ThemeTokens.control-height-lg;
@@ -169,7 +234,7 @@ export component ChordTreeRow inherits Rectangle {
                     width: ThemeTokens.icon-size-sm;
                     height: ThemeTokens.control-height-md;
                     border-radius: ThemeTokens.radius-sm;
-                    opacity: root.search-query == "" ? 1.0 : 0.3;
+                    opacity: root.search-query == "" ? 1.0 : ThemeTokens.opacity-disabled;
                     background: (handle-ta.has-hover && root.search-query == "") || (root.drag-active && root.drag-src-idx == idx)
                         ? ThemeTokens.bg-secondary
                         : transparent;
@@ -232,16 +297,16 @@ export component ChordTreeRow inherits Rectangle {
                     property <bool> manual-editing: false;
                     width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + 12px);
                     border-radius: ThemeTokens.radius-sm;
-                    background: node.has-duplicate-key ? ThemeTokens.danger.with-alpha(0.18) : (listening || manual-editing ? ThemeTokens.accent.with-alpha(0.15) : ThemeTokens.keycap-bg);
-                    border-width: listening || manual-editing || fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                    border-color: node.has-duplicate-key ? ThemeTokens.danger : (listening || manual-editing || fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle);
+                    background: node.has-duplicate-key ? ThemeTokens.danger-subtle : (listening || manual-editing ? ThemeTokens.accent-subtle : ThemeTokens.keycap-bg);
+                    border-width: listening || manual-editing ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: node.has-duplicate-key ? ThemeTokens.danger : (listening || manual-editing ? ThemeTokens.focus-ring : ThemeTokens.border-subtle);
                     accessible-role: button;
                     accessible-label: "Left-click to record, right-click to type notation. Chord key " + ((node.key == " " || node.key == "<Space>") ? "Space" : node.key);
 
                     key-text := Text {
                         visible: !keycap.manual-editing;
                         text: keycap.listening ? "..." : ((node.key == " " || node.key == "<Space>") ? "␣" : node.key);
-                        color: keycap.listening ? ThemeTokens.accent : ThemeTokens.keycap-fg;
+                        color: keycap.listening ? ThemeTokens.accent-text : ThemeTokens.keycap-fg;
                         font-size: ThemeTokens.font-md;
                         font-weight: 700;
                         horizontal-alignment: center;
@@ -266,6 +331,7 @@ export component ChordTreeRow inherits Rectangle {
                     if keycap.manual-editing : key-manual-input := TextInput {
                         accessible-label: "Key";
                         width: parent.width - ThemeTokens.space-sm;
+                        height: 100%;
                         x: ThemeTokens.space-xs;
                         text: node.key;
                         color: ThemeTokens.text-primary;
@@ -278,7 +344,10 @@ export component ChordTreeRow inherits Rectangle {
                         }
                         changed has-focus => {
                             if (!self.has-focus) {
-                                keycap.manual-editing = false;
+                                if (keycap.manual-editing) {
+                                    root.update-key(idx, self.text);
+                                    keycap.manual-editing = false;
+                                }
                             }
                         }
                         accepted => {
@@ -375,9 +444,9 @@ export component ChordTreeRow inherits Rectangle {
         if node.is-group : Rectangle {
             width: root.col-type-width;
             border-radius: ThemeTokens.radius-sm;
-            background: chev-ta.has-hover ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.accent.with-alpha(0.10);
+            background: chev-ta.has-hover ? ThemeTokens.accent-subtle-strong : ThemeTokens.accent-subtle;
             border-width: chev-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-            border-color: chev-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.accent.with-alpha(0.28);
+            border-color: chev-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.accent-border-subtle;
             accessible-role: button;
             accessible-label: node.expanded ? "Collapse group" : "Expand group";
             chev-fs := FocusScope {
@@ -397,7 +466,7 @@ export component ChordTreeRow inherits Rectangle {
                 Text {
                     width: 14px;
                     text: node.expanded ? "▾" : "▸";
-                    color: ThemeTokens.accent;
+                    color: ThemeTokens.accent-text;
                     font-size: ThemeTokens.font-lg;
                     font-weight: 700;
                     horizontal-alignment: center;
@@ -406,7 +475,7 @@ export component ChordTreeRow inherits Rectangle {
                 Text {
                     horizontal-stretch: 1;
                     text: "Group";
-                    color: ThemeTokens.accent;
+                    color: ThemeTokens.accent-text;
                     font-size: ThemeTokens.font-sm;
                     font-weight: 600;
                     vertical-alignment: center;
@@ -436,7 +505,7 @@ export component ChordTreeRow inherits Rectangle {
             border-width: label-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
             border-color: label-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
 
-            if node.label == "" : Text {
+            if label-input.text == "" : Text {
                 text: node.is-group ? "Group name..." : "Label (auto)";
                 color: ThemeTokens.text-secondary;
                 font-size: ThemeTokens.font-sm;
@@ -447,7 +516,13 @@ export component ChordTreeRow inherits Rectangle {
 
             label-input := TextInput {
                 accessible-label: "Label";
-                text: node.label;
+                property <string> synced-label: node.label;
+                changed synced-label => {
+                    if (!self.has-focus) {
+                        self.text = self.synced-label;
+                    }
+                }
+                init => { self.text = node.label; }
                 color: ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
                 font-weight: node.is-group ? 600 : 400;
@@ -455,12 +530,9 @@ export component ChordTreeRow inherits Rectangle {
                 single-line: true;
                 x: ThemeTokens.space-sm;
                 width: parent.width - ThemeTokens.space-sm * 2;
+                height: 100%;
                 edited => {
-                    if (node.is-group) {
-                        root.update-command(idx, self.text);
-                    } else {
-                        root.update-label(idx, self.text);
-                    }
+                    root.update-label(idx, self.text);
                 }
             }
         }
@@ -472,7 +544,7 @@ export component ChordTreeRow inherits Rectangle {
                 x: ThemeTokens.space-sm;
                 width: parent.width - ThemeTokens.space-sm * 2;
                 height: 100%;
-                text: "Group";
+                text: node.child-count + " items";
                 color: ThemeTokens.text-secondary;
                 font-size: ThemeTokens.font-sm;
                 vertical-alignment: center;
@@ -540,7 +612,13 @@ export component ChordTreeRow inherits Rectangle {
                     width: parent.width - ThemeTokens.space-2xs;
                     height: 100%;
                     accessible-label: "Volume step percent";
-                    text: node.volume-step;
+                    property <string> synced-vol-step: node.volume-step;
+                    changed synced-vol-step => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-vol-step;
+                        }
+                    }
+                    init => { self.text = node.volume-step; }
                     color: ThemeTokens.text-primary;
                     font-size: ThemeTokens.font-sm;
                     horizontal-alignment: center;
@@ -567,14 +645,14 @@ export component ChordTreeRow inherits Rectangle {
             selected(val) => { root.update-command(idx, val); }
         }
 
-        if !node.is-group && root.plugin-action-options(node.action-type).length > 0 : CustomDropdown {
+        if !node.is-group && !root.is-builtin-type && root.plugin-options.length > 0 : CustomDropdown {
             horizontal-stretch: 1;
-            options: root.plugin-action-options(node.action-type);
+            options: root.plugin-options;
             current-value: node.command;
             selected(val) => { root.update-command(idx, val); }
         }
 
-        if !node.is-group && node.action-type != "Application" && node.action-type != "Media" && node.action-type != "Volume" && node.action-type != "WM" && root.plugin-action-options(node.action-type).length == 0 : HorizontalLayout {
+        if !node.is-group && node.action-type != "Application" && node.action-type != "Media" && node.action-type != "Volume" && node.action-type != "WM" && (node.action-type == "Command" || node.action-type == "URL" || node.action-type == "Key" || node.action-type == "Snippet" || root.plugin-options.length == 0) : HorizontalLayout {
             horizontal-stretch: 1;
             spacing: ThemeTokens.space-2xs;
 
@@ -585,7 +663,7 @@ export component ChordTreeRow inherits Rectangle {
                 border-width: cmd-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
                 border-color: cmd-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
 
-                if node.command == "" : Text {
+                if cmd-input.text == "" : Text {
                     text: node.action-type == "URL" ? "https://..." :
                           node.action-type == "Key" ? "Ctrl+Shift+B" :
                           node.action-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
@@ -598,17 +676,21 @@ export component ChordTreeRow inherits Rectangle {
 
                 cmd-input := TextInput {
                     accessible-label: "Command";
-                    text: node.command;
+                    property <string> synced-command: node.command;
+                    changed synced-command => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-command;
+                        }
+                    }
+                    init => { self.text = node.command; }
                     color: ThemeTokens.text-primary;
                     font-size: ThemeTokens.font-sm;
                     vertical-alignment: center;
                     single-line: true;
                     x: ThemeTokens.space-sm;
                     width: parent.width - ThemeTokens.space-sm * 2;
+                    height: 100%;
                     edited => {
-                        if (node.action-type == "Command" && (self.text.starts-with("http://") || self.text.starts-with("https://"))) {
-                            root.set-type(idx, "URL");
-                        }
                         root.update-command(idx, self.text);
                     }
                 }
@@ -622,13 +704,18 @@ export component ChordTreeRow inherits Rectangle {
             if node.action-type == "Key" : Rectangle {
                 width: 60px;
                 border-radius: ThemeTokens.radius-sm;
-                background: root.recording-key-idx == idx ? ThemeTokens.accent : (rec-ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-primary);
+                background: root.recording-key-idx == idx ? ThemeTokens.accent : (rec-ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-primary);
                 border-width: rec-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
                 border-color: rec-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
                 accessible-role: button;
                 accessible-label: root.recording-key-idx == idx ? "Press shortcut keys" : "Record key combo";
 
                 rec-fs := FocusScope {
+                    focus-changed-event => {
+                        if (!self.has-focus && root.recording-key-idx == idx) {
+                            root.recording-key-idx = -1;
+                        }
+                    }
                     key-pressed(event) => {
                         if (root.recording-key-idx != idx) {
                             return reject;
@@ -643,10 +730,11 @@ export component ChordTreeRow inherits Rectangle {
                         root.update-command(idx,
                             (event.modifiers.control ? "Ctrl+" : "") +
                             (event.modifiers.alt ? "Alt+" : "") +
-                            (event.modifiers.shift ? "Shift+" : "") +
+                            (event.modifiers.shift || event.text == Key.Backtab ? "Shift+" : "") +
                             (event.modifiers.meta ? "Super+" : "") +
                             (event.text == Key.Return ? "Return" :
                              event.text == Key.Tab ? "Tab" :
+                             event.text == Key.Backtab ? "Tab" :
                              event.text == Key.Backspace ? "BackSpace" :
                              event.text == Key.Delete ? "Delete" :
                              event.text == Key.Space || event.text == " " ? "Space" :
@@ -666,6 +754,12 @@ export component ChordTreeRow inherits Rectangle {
                              event.text == Key.F7 ? "F7" : event.text == Key.F8 ? "F8" :
                              event.text == Key.F9 ? "F9" : event.text == Key.F10 ? "F10" :
                              event.text == Key.F11 ? "F11" : event.text == Key.F12 ? "F12" :
+                             event.text == Key.F13 ? "F13" : event.text == Key.F14 ? "F14" :
+                             event.text == Key.F15 ? "F15" : event.text == Key.F16 ? "F16" :
+                             event.text == Key.F17 ? "F17" : event.text == Key.F18 ? "F18" :
+                             event.text == Key.F19 ? "F19" : event.text == Key.F20 ? "F20" :
+                             event.text == Key.F21 ? "F21" : event.text == Key.F22 ? "F22" :
+                             event.text == Key.F23 ? "F23" : event.text == Key.F24 ? "F24" :
                              event.text)
                         );
                         root.recording-key-idx = -1;

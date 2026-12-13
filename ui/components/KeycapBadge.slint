@@ -4,15 +4,15 @@ export component KeycapBadge inherits Rectangle {
     in property <string> key-char: "";
     in property <bool> active: false;
 
-    width: Math.max(ThemeTokens.control-height-md, keycap-label.preferred-width + ThemeTokens.space-md);
-    height: ThemeTokens.control-height-md;
+    width: Math.max(ThemeTokens.hud-keycap-min-width, keycap-label.preferred-width + ThemeTokens.space-sm);
+    height: ThemeTokens.hud-keycap-height;
 
     // Tactile bevel base
     Rectangle {
         x: 0px;
-        y: 2px;
+        y: ThemeTokens.hud-bevel;
         width: root.width;
-        height: ThemeTokens.control-height-sm;
+        height: ThemeTokens.hud-keycap-height - ThemeTokens.hud-bevel;
         border-radius: ThemeTokens.radius-sm;
         background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bevel;
     }
@@ -20,18 +20,18 @@ export component KeycapBadge inherits Rectangle {
     // Top cap (indents 1px when active)
     Rectangle {
         x: 0px;
-        y: root.active ? 2px : 0px;
+        y: root.active ? 1px : 0px;
         width: root.width;
-        height: 25px;
+        height: ThemeTokens.hud-keycap-height - ThemeTokens.hud-bevel;
         border-radius: ThemeTokens.radius-sm;
         background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bg;
         border-width: ThemeTokens.border-width;
         border-color: root.active ? ThemeTokens.accent : ThemeTokens.border-subtle;
 
         keycap-label := Text {
-            text: root.key-char == " " ? "␣" : root.key-char;
+            text: (root.key-char == " " || root.key-char == "<Space>") ? "␣" : root.key-char;
             color: root.active ? ThemeTokens.accent-fg : ThemeTokens.keycap-fg;
-            font-size: ThemeTokens.font-md;
+            font-size: ThemeTokens.font-sm;
             font-weight: 700;
             horizontal-alignment: center;
             vertical-alignment: center;

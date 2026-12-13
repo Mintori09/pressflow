@@ -1,3 +1,4 @@
+import { ScrollView } from "std-widgets.slint";
 import { ThemeTokens } from "../tokens.slint";
 
 export struct DesktopAppItem {
@@ -13,6 +14,7 @@ export component AppPicker inherits Rectangle {
     in-out property <image> current-icon;
     in-out property <string> search-query: "";
     in property <string> accessible-name: current-value != "" ? current-value : "Select application";
+    property <bool> is-open: false;
     callback selected(string, string, image, bool);
     callback search-changed(string);
 
@@ -31,6 +33,7 @@ export component AppPicker inherits Rectangle {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
                 root.search-query = "";
                 root.search-changed("");
+                root.is-open = true;
                 popup.show();
                 return accept;
             }
@@ -75,6 +78,7 @@ export component AppPicker inherits Rectangle {
             fs.focus();
             root.search-query = "";
             root.search-changed("");
+            root.is-open = true;
             popup.show();
         }
     }
@@ -83,7 +87,7 @@ export component AppPicker inherits Rectangle {
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
         width: root.width;
-        height: 220px;
+        height: min(max(root.apps.length, 1) * ThemeTokens.control-height-lg + 44px, 220px);
         close-policy: PopupClosePolicy.close-on-click-outside;
 
         Rectangle {
@@ -129,14 +133,13 @@ export component AppPicker inherits Rectangle {
                 }
 
                 // Scrollable app list with icons
-                Flickable {
+                ScrollView {
                     vertical-stretch: 1;
-                    content-height: apps-col.preferred-height;
 
                     apps-col := VerticalLayout {
                         spacing: ThemeTokens.space-3xs;
 
-                        if root.apps.length == 0 : Text {
+                        if root.is-open && root.apps.length == 0 : Text {
                             height: ThemeTokens.control-height-md;
                             text: "No matching applications";
                             color: ThemeTokens.text-secondary;
@@ -145,7 +148,7 @@ export component AppPicker inherits Rectangle {
                             vertical-alignment: center;
                         }
 
-                        for app in root.apps : Rectangle {
+                        for app in (root.is-open ? root.apps : []) : Rectangle {
                             height: ThemeTokens.control-height-md;
                             border-radius: ThemeTokens.radius-sm;
                             background: app-ta.has-hover ? ThemeTokens.accent : transparent;
@@ -178,9 +181,8 @@ export component AppPicker inherits Rectangle {
                             app-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
-                                    root.current-value = app.name;
-                                    root.current-icon = app.icon;
                                     root.selected(app.name, app.exec, app.icon, app.is-terminal);
+                                    root.is-open = false;
                                     popup.close();
                                 }
                             }

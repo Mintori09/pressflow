@@ -17,19 +17,22 @@ export component HudWhichKeyPanel inherits VerticalLayout {
     in property <int> columns: 4;
     in property <bool> any-icons: false;
 
-    padding: ThemeTokens.space-md;
-    spacing: ThemeTokens.space-sm;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+    spacing: ThemeTokens.space-xs;
 
     // Compact Breadcrumb Bar
     HorizontalLayout {
-        height: 22px;
+        height: 20px;
         padding-left: ThemeTokens.space-xs;
         padding-right: ThemeTokens.space-xs;
         alignment: space-between;
 
         Text {
             text: root.breadcrumb;
-            color: ThemeTokens.accent;
+            color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-md;
             font-weight: 700;
             vertical-alignment: center;
@@ -64,6 +67,11 @@ export component HudWhichKeyPanel inherits VerticalLayout {
         }
     }
 
+    Rectangle {
+        height: ThemeTokens.divider-width;
+        background: ThemeTokens.border-subtle;
+    }
+
     // Loading state for dynamic actions
     if root.is-loading : HudStateText {
         accent: true;
@@ -76,18 +84,27 @@ export component HudWhichKeyPanel inherits VerticalLayout {
     }
 
     // Multi-column Which-Key Grid
-    if root.items.length > 0 : GridLayout {
-        spacing: ThemeTokens.space-md;
-        for item[idx] in root.items : HorizontalLayout {
+    if !root.is-loading && root.items.length > 0 : GridLayout {
+        spacing-vertical: 4px;
+        spacing-horizontal: 10px;
+        for item[idx] in root.items : Rectangle {
             row: Math.floor(idx / Math.max(1, root.columns));
             col: Math.mod(idx, Math.max(1, root.columns));
-            spacing: ThemeTokens.space-sm;
-            height: ThemeTokens.control-height-md;
+            height: ThemeTokens.hud-item-height;
+            border-radius: ThemeTokens.radius-sm;
+            background: item.active ? ThemeTokens.accent-subtle : transparent;
 
-            KeycapBadge {
-                key-char: item.key;
-                active: item.active;
-            }
+            HorizontalLayout {
+                padding-left: ThemeTokens.space-2xs;
+                padding-right: ThemeTokens.space-2xs;
+                spacing: ThemeTokens.space-sm;
+                height: 100%;
+
+                KeycapBadge {
+                    key-char: item.key;
+                    active: item.active;
+                    y: (parent.height - self.height) / 2;
+                }
 
             Rectangle {
                 width: root.any-icons ? ThemeTokens.icon-size-sm : 10px;
@@ -97,13 +114,6 @@ export component HudWhichKeyPanel inherits VerticalLayout {
                     height: ThemeTokens.icon-size-sm;
                     y: (parent.height - self.height) / 2;
                     image-fit: contain;
-                }
-                if !item.has-icon : Text {
-                    text: item.is-group ? "›" : " ";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-lg;
-                    font-weight: 700;
-                    vertical-alignment: center;
                 }
             }
 
@@ -118,6 +128,15 @@ export component HudWhichKeyPanel inherits VerticalLayout {
                 preferred-width: 140px;
                 horizontal-stretch: 1;
             }
+
+            if item.is-group : Text {
+                text: "›";
+                color: ThemeTokens.accent-text;
+                font-size: ThemeTokens.font-lg;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
         }
     }
 }

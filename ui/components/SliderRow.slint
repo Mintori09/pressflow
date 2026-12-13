@@ -1,49 +1,48 @@
 import { ThemeTokens } from "../tokens.slint";
 
-export component SliderRow inherits VerticalLayout {
+export component SliderRow inherits HorizontalLayout {
     in property <string> label: "";
+    in property <length> label-width: 96px;
     in-out property <float> value: 0.0;
     in property <float> minimum: 0.0;
     in property <float> maximum: 100.0;
     in property <string> unit: "";
+    in property <float> snap-step: 0.0;
     in property <bool> disabled: false;
     callback changed(float);
 
-    property <float> step: max(1.0, (root.maximum - root.minimum) / 20.0);
+    property <float> step: root.snap-step > 0.0 ? root.snap-step : max(1.0, (root.maximum - root.minimum) / 20.0);
+    property <float> ratio: clamp((root.value - root.minimum) / max(0.0001, root.maximum - root.minimum), 0.0, 1.0);
 
     function set-from-x(mx: length, w: length) {
-        root.value = root.minimum + clamp(mx / w, 0.0, 1.0) * (root.maximum - root.minimum);
+        let raw = root.minimum + clamp(mx / max(1px, w), 0.0, 1.0) * (root.maximum - root.minimum);
+        root.value = root.snap-step > 0.0
+            ? clamp(root.minimum + Math.round((raw - root.minimum) / root.snap-step) * root.snap-step, root.minimum, root.maximum)
+            : raw;
         root.changed(root.value);
     }
 
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
-    height: 32px;
-    spacing: ThemeTokens.space-xs;
+    height: ThemeTokens.control-height-md;
+    spacing: ThemeTokens.space-sm;
     accessible-role: slider;
     accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
 
-    HorizontalLayout {
-        Text {
-            text: root.label;
-            color: ThemeTokens.text-primary;
-            font-size: ThemeTokens.font-md;
-            font-weight: 600;
-        }
-        Rectangle { horizontal-stretch: 1; }
-        Text {
-            text: Math.round(root.value) + root.unit;
-            color: ThemeTokens.accent;
-            font-size: ThemeTokens.font-md;
-            font-weight: 600;
-        }
+    Text {
+        text: root.label;
+        min-width: root.label-width;
+        color: ThemeTokens.text-primary;
+        font-size: ThemeTokens.font-sm;
+        font-weight: 500;
+        vertical-alignment: center;
     }
 
     Rectangle {
-        height: 8px;
-        border-radius: ThemeTokens.radius-sm;
-        background: ThemeTokens.bg-secondary;
-        border-width: fs.has-focus ? ThemeTokens.focus-ring-width : 0px;
-        border-color: ThemeTokens.focus-ring;
+        horizontal-stretch: 1;
+        height: ThemeTokens.control-height-md;
 
         fs := FocusScope {
             enabled: !root.disabled;
@@ -62,18 +61,47 @@ export component SliderRow inherits VerticalLayout {
             }
         }
 
-        Rectangle {
+        // 4px track
+        track := Rectangle {
             x: 0px;
-            y: 0px;
-            width: parent.width * clamp((root.value - root.minimum) / max(1.0, root.maximum - root.minimum), 0.0, 1.0);
-            height: 8px;
-            border-radius: ThemeTokens.radius-sm;
-            background: ThemeTokens.accent;
+            y: (parent.height - self.height) / 2;
+            width: parent.width;
+            height: 4px;
+            border-radius: 2px;
+            background: ThemeTokens.bg-sunken;
+            border-width: 0px;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width * root.ratio;
+                height: 4px;
+                border-radius: 2px;
+                background: ThemeTokens.accent;
+            }
+        }
+
+        // 12px circular thumb
+        Rectangle {
+            x: clamp(track.width * root.ratio - self.width / 2, 0px, track.width - self.width);
+            y: (parent.height - self.height) / 2;
+            width: 12px;
+            height: 12px;
+            border-radius: 6px;
+            background: ThemeTokens.bg-elevated;
+            border-width: fs.has-focus ? ThemeTokens.focus-ring-width : 1.5px;
+            border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.accent;
         }
 
         TouchArea {
             enabled: !root.disabled;
             mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    fs.focus();
+                    root.set-from-x(self.mouse-x, parent.width);
+                }
+            }
             moved => {
                 if (self.pressed) {
                     root.set-from-x(self.mouse-x, parent.width);
@@ -81,8 +109,27 @@ export component SliderRow inherits VerticalLayout {
             }
             clicked => {
                 fs.focus();
-                root.set-from-x(self.mouse-x, parent.width);
             }
+        }
+    }
+
+    // 48px value pill
+    Rectangle {
+        width: 48px;
+        height: 20px;
+        y: (parent.height - self.height) / 2;
+        border-radius: ThemeTokens.radius-sm;
+        background: ThemeTokens.bg-secondary;
+        border-width: ThemeTokens.border-width;
+        border-color: ThemeTokens.border-subtle;
+
+        Text {
+            text: Math.round(root.value) + root.unit;
+            color: ThemeTokens.accent-text;
+            font-size: ThemeTokens.font-xs;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

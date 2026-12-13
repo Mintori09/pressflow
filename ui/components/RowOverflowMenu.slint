@@ -10,7 +10,7 @@ component MenuRowItem inherits Rectangle {
     border-radius: ThemeTokens.radius-sm;
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
     background: ta.has-hover && !root.disabled
-        ? (root.danger ? ThemeTokens.danger.with-alpha(0.15) : ThemeTokens.accent)
+        ? (root.danger ? ThemeTokens.danger-subtle : ThemeTokens.accent)
         : transparent;
 
     accessible-role: button;
@@ -55,7 +55,7 @@ export component RowOverflowMenu inherits Rectangle {
     width: ThemeTokens.control-height-md;
     height: ThemeTokens.control-height-md;
     border-radius: ThemeTokens.radius-sm;
-    background: ta.pressed ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
+    background: ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-secondary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
     border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
     animate background { duration: ThemeTokens.duration-fast; }

@@ -11,16 +11,16 @@ export component HudCompactIndicator inherits HorizontalLayout {
     alignment: center;
 
     icon_badge := Rectangle {
-        width: root.compact-keys != "" ? 22px : 28px;
-        height: root.compact-keys != "" ? 22px : 28px;
+        width: ThemeTokens.icon-size-md;
+        height: ThemeTokens.icon-size-md;
         border-radius: ThemeTokens.corner-radius-small;
         background: ThemeTokens.icon-backdrop;
         y: (parent.height - self.height) / 2;
         clip: true;
 
         Image {
-            width: root.compact-keys != "" ? ThemeTokens.icon-size-md : ThemeTokens.icon-size-xl;
-            height: root.compact-keys != "" ? ThemeTokens.icon-size-md : ThemeTokens.icon-size-xl;
+            width: 14px;
+            height: 14px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             source: @image-url("../../assets/icons/pressflow.svg");
@@ -29,7 +29,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
     }
 
     if root.compact-keys != "" : Rectangle {
-        height: 22px;
+        height: ThemeTokens.icon-size-md;
         y: (parent.height - self.height) / 2;
         border-radius: ThemeTokens.corner-radius-small;
         background: ThemeTokens.accent.with-alpha(0.2);
@@ -42,7 +42,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
 
             Text {
                 text: root.compact-keys;
-                color: ThemeTokens.accent;
+                color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-sm;
                 font-weight: 700;
                 vertical-alignment: center;
@@ -53,7 +53,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
     if root.compact-keys != "" : Text {
         text: root.compact-label;
         color: ThemeTokens.text-primary;
-        font-size: ThemeTokens.font-lg;
+        font-size: ThemeTokens.font-sm;
         font-weight: 600;
         vertical-alignment: center;
         min-width: 0;

@@ -8,43 +8,41 @@ export component HudInputPanel inherits VerticalLayout {
     callback submitted(string);
     callback cancelled();
 
-    padding: ThemeTokens.space-md;
-    spacing: ThemeTokens.space-md;
+    padding: ThemeTokens.space-sm;
+    spacing: ThemeTokens.space-xs;
 
-    // Header bar
-    Rectangle {
-        height: ThemeTokens.control-height-lg;
-        border-radius: ThemeTokens.corner-radius-inner;
-        background: ThemeTokens.bg-secondary;
+    public function focus-panel() {
+        input-field.focus();
+    }
 
-        HorizontalLayout {
-            padding-left: ThemeTokens.space-md;
-            padding-right: ThemeTokens.space-md;
-            spacing: ThemeTokens.space-sm;
+    // Inline Header
+    HorizontalLayout {
+        height: 20px;
+        spacing: ThemeTokens.space-sm;
 
-            Text {
-                text: root.breadcrumb;
-                color: ThemeTokens.accent;
-                font-size: ThemeTokens.font-md;
-                font-weight: 700;
-                vertical-alignment: center;
-            }
+        Text {
+            text: root.breadcrumb;
+            color: ThemeTokens.accent-text;
+            font-size: ThemeTokens.font-sm;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
 
-            Text {
-                horizontal-stretch: 1;
-                min-width: 0;
-                overflow: elide;
-                text: root.prompt-label;
-                color: ThemeTokens.text-secondary;
-                font-size: ThemeTokens.font-sm;
-                vertical-alignment: center;
-            }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            overflow: elide;
+            text: root.prompt-label;
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
         }
     }
 
-    // Text field
+    // Text field (28px)
     Rectangle {
-        height: 36px;
+        height: 28px;
+        clip: true;
         border-radius: ThemeTokens.corner-radius-small;
         background: ThemeTokens.bg-primary;
         border-width: input-field.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -59,7 +57,6 @@ export component HudInputPanel inherits VerticalLayout {
             font-size: ThemeTokens.font-md;
             vertical-alignment: center;
             accessible-label: root.prompt-label;
-            init => { self.focus(); }
             accepted => { root.submitted(self.text); }
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
@@ -69,5 +66,12 @@ export component HudInputPanel inherits VerticalLayout {
                 return reject;
             }
         }
+    }
+
+    Text {
+        text: "↵ Run · Esc Cancel";
+        color: ThemeTokens.text-muted;
+        font-size: ThemeTokens.font-xs;
+        horizontal-alignment: right;
     }
 }
