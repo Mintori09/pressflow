@@ -1,0 +1,71 @@
+import { ThemeTokens } from "../tokens.slint";
+import { ActionButton } from "../components/ActionButton.slint";
+
+export component ConfigErrorBanner inherits Rectangle {
+    in property <string> summary: "";
+    in property <string> location: "";
+    in property <string> config-path: "";
+    callback open-config-file();
+    callback reload-config();
+    callback backup-and-reset-config();
+
+    border-radius: ThemeTokens.radius-md;
+    background: ThemeTokens.danger-subtle;
+    border-width: ThemeTokens.border-width;
+    border-color: ThemeTokens.danger-border;
+
+    VerticalLayout {
+        padding: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        HorizontalLayout {
+            spacing: ThemeTokens.space-sm;
+            alignment: space-between;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.summary != "" ? root.summary : "Configuration file is invalid (running with fallback defaults)";
+                color: ThemeTokens.danger;
+                font-size: ThemeTokens.font-sm;
+                font-weight: ThemeTokens.font-weight-semibold;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+
+            HorizontalLayout {
+                spacing: ThemeTokens.space-xs;
+                alignment: end;
+
+                ActionButton {
+                    label: "Open file";
+                    btn-width: 72px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.open-config-file(); }
+                }
+
+                ActionButton {
+                    label: "Reload";
+                    btn-width: 64px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.reload-config(); }
+                }
+
+                ActionButton {
+                    label: "Backup & reset";
+                    variant: "danger";
+                    btn-width: 104px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.backup-and-reset-config(); }
+                }
+            }
+        }
+
+        if root.location != "" || root.config-path != "" : Text {
+            text: (root.location != "" ? (root.location + (root.config-path != "" ? " · " : "")) : "") + root.config-path;
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-xs;
+            overflow: elide;
+        }
+    }
+}

@@ -14,7 +14,7 @@ export component ActionButton inherits Rectangle {
     property <color> base-bg: root.variant == "primary" ? ThemeTokens.accent
         : (root.variant == "danger" ? ThemeTokens.danger : ThemeTokens.bg-secondary);
 
-    width: root.btn-width;
+    width: Math.max(root.btn-width, btn-label.preferred-width + ThemeTokens.space-md);
     height: root.btn-height;
     border-radius: ThemeTokens.radius-sm;
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
@@ -45,14 +45,14 @@ export component ActionButton inherits Rectangle {
         }
     }
 
-    Text {
+    btn-label := Text {
         width: 100%;
         height: 100%;
         y: ta.pressed && !root.disabled ? 1px : 0px;
         text: root.label;
         color: root.is-solid ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
         font-size: ThemeTokens.font-sm;
-        font-weight: root.variant == "primary" ? 700 : 600;
+        font-weight: root.variant == "primary" ? ThemeTokens.font-weight-bold : ThemeTokens.font-weight-semibold;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;

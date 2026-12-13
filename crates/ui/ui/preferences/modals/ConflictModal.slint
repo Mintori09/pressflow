@@ -28,7 +28,7 @@ export component ConflictModal inherits Rectangle {
         }
 
         Rectangle {
-            width: 440px;
+            width: Math.min(440px, parent.width - ThemeTokens.space-xl);
             min-height: 210px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
