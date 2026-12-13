@@ -5,8 +5,6 @@ import { AppearanceTab } from "preferences/AppearanceTab.slint";
 import { BehaviorTab } from "preferences/BehaviorTab.slint";
 import { ChordTreeTab, TreeNodeItem, DesktopAppItem } from "preferences/ChordTreeTab.slint";
 import { ImportModal } from "preferences/modals/ImportModal.slint";
-import { SnippetEditorModal } from "preferences/modals/SnippetEditorModal.slint";
-import { OpenWithAppModal } from "preferences/modals/OpenWithAppModal.slint";
 
 export { TreeNodeItem, DesktopAppItem, ThemeTokens }
 
@@ -21,7 +19,7 @@ export component PreferencesWindow inherits Window {
     in-out property <string> hud-anchor: "bottom";
     in-out property <float> hud-margin: 16.0;
 
-    in-out property <float> cheatsheet-delay-ms: 1000.0;
+    in-out property <int> cheatsheet-delay-ms: 1000;
     in-out property <bool> cheatsheet-hidden: false;
     in-out property <string> cheatsheet-idle-mode: "indicator";
     in-out property <float> watchdog-secs: 10.0;
@@ -32,7 +30,7 @@ export component PreferencesWindow inherits Window {
     in-out property <bool> auto-reload-config: true;
     in-out property <bool> allow-external-url-triggers: false;
     in-out property <string> default-terminal: "auto";
-    in property <[string]> tree-action-type-options: ["Application", "Command", "WM", "URL", "File", "Folder", "Media", "Volume", "Key", "Snippet"];
+    in property <[string]> tree-action-type-options: ["Application", "Command", "WM", "URL", "Media", "Volume", "Key", "Snippet"];
     pure callback plugin-action-options(string) -> [string];
     in property <[string]> behavior-terminal-options: ["Auto (system default)"];
 
@@ -47,17 +45,6 @@ export component PreferencesWindow inherits Window {
     in-out property <int> import-conflict-index: 0;
     in-out property <string> import-error-text: "";
 
-    in-out property <bool> snippet-editor-open: false;
-    in-out property <string> snippet-editor-label: "";
-    in-out property <string> snippet-editor-text: "";
-    in-out property <int> snippet-mode-index: 0;
-    in-out property <int> snippet-paste-index: 0;
-    in-out property <bool> snippet-preserve-clipboard: true;
-
-    in-out property <bool> file-app-picker-open: false;
-    in-out property <string> file-app-picker-current: "";
-    in-out property <string> file-app-picker-label: "";
-    in-out property <string> file-app-picker-search: "";
 
     in-out property <bool> has-unsaved-changes: false;
 
@@ -68,7 +55,6 @@ export component PreferencesWindow inherits Window {
     callback layout-changed(string);
     callback update-key(int, string);
     callback set-type(int, string);
-    callback browse-path(int, bool);
     callback toggle-focus-app(int);
     callback toggle-repeat-mode(int);
     callback toggle-input(int);
@@ -100,16 +86,9 @@ export component PreferencesWindow inherits Window {
     in-out property <int> drop-into-idx: -1;
     callback sort-tree(string);
     callback open-import-modal();
-    callback open-snippet-editor(int);
-    callback open-file-app-picker(int);
     callback load-import-file();
     callback apply-import-modal();
     callback close-import-modal();
-    callback close-snippet-editor();
-    callback apply-snippet-editor();
-    callback close-file-app-picker();
-    callback select-file-open-with(string);
-    callback clear-file-open-with();
     callback export-all();
     callback export-node(int);
 
@@ -203,7 +182,6 @@ export component PreferencesWindow inherits Window {
                 search-query <=> root.chord-search-query;
                 update-key(i, k) => { root.update-key(i, k); }
                 set-type(i, t) => { root.set-type(i, t); }
-                browse-path(i, is_folder) => { root.browse-path(i, is_folder); }
                 toggle-focus-app(i) => { root.toggle-focus-app(i); }
                 toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
                 toggle-input(i) => { root.toggle-input(i); }
@@ -235,8 +213,6 @@ export component PreferencesWindow inherits Window {
                 drag-cancel => { root.drag-cancel(); }
                 sort-tree(m) => { root.sort-tree(m); }
                 open-import-modal => { root.open-import-modal(); }
-                open-snippet-editor(i) => { root.open-snippet-editor(i); }
-                open-file-app-picker(i) => { root.open-file-app-picker(i); }
                 export-all => { root.export-all(); }
                 export-node(i) => { root.export-node(i); }
             }
@@ -294,26 +270,4 @@ export component PreferencesWindow inherits Window {
         apply-import-modal => { root.apply-import-modal(); }
     }
 
-    // Snippet Editor Modal Overlay
-    if root.snippet-editor-open : SnippetEditorModal {
-        snippet-editor-label: root.snippet-editor-label;
-        snippet-editor-text <=> root.snippet-editor-text;
-        snippet-mode-index <=> root.snippet-mode-index;
-        snippet-paste-index <=> root.snippet-paste-index;
-        snippet-preserve-clipboard <=> root.snippet-preserve-clipboard;
-        close-snippet-editor => { root.close-snippet-editor(); }
-        apply-snippet-editor => { root.apply-snippet-editor(); }
-    }
-
-    // Open With Application Modal Overlay
-    if root.file-app-picker-open : OpenWithAppModal {
-        file-app-picker-current: root.file-app-picker-current;
-        file-app-picker-label: root.file-app-picker-label;
-        file-app-picker-search <=> root.file-app-picker-search;
-        desktop-apps: root.desktop-apps;
-        close-file-app-picker => { root.close-file-app-picker(); }
-        select-file-open-with(exec) => { root.select-file-open-with(exec); }
-        clear-file-open-with => { root.clear-file-open-with(); }
-        filter-apps(q) => { root.filter-apps(q); }
-    }
 }
