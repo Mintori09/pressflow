@@ -28,7 +28,6 @@ border_width = -1.0
 
 [behavior]
 watchdog_timeout_secs = 0
-cheatsheet_delay_ms = 25000
 "#;
     let config: Config = toml::from_str(content).expect("valid TOML");
     let report = validate(&config);
@@ -42,7 +41,6 @@ cheatsheet_delay_ms = 25000
             "appearance.corner_radius",
             "appearance.border_width",
             "behavior.watchdog_timeout_secs",
-            "behavior.cheatsheet_delay_ms",
         ]
     );
 }
