@@ -16,7 +16,9 @@ fn main() {
             print!("Hide");
         }
         Some(Commands::Check { path }) => {
-            let _ = Config::validate(path.unwrap_or_else(default_config_path));
+            if Config::validate(path.unwrap_or_else(default_config_path)).is_err() {
+                std::process::exit(1);
+            }
         }
         Some(Commands::Settings) => {
             print!("Settings")

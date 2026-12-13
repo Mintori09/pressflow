@@ -114,16 +114,30 @@ impl Default for BehaviorConfig {
     }
 }
 
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ActionOptions {
+    #[serde(skip_serializing_if = "is_false")]
     pub repeatable: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub ask: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub focus: bool,
+    #[serde(skip_serializing_if = "is_false")]
     pub terminal: bool,
 }
 
-#[derive(Deserialize)]
+impl ActionOptions {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum ActionTuple {
     WithOptions(String, String, ActionOptions),
@@ -131,7 +145,7 @@ enum ActionTuple {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "ActionTuple")]
+#[serde(from = "ActionTuple", into = "ActionTuple")]
 pub struct ActionNode {
     pub command: String,
     pub label: String,
@@ -157,6 +171,16 @@ impl From<ActionTuple> for ActionNode {
                 label,
                 options: ActionOptions::default(),
             },
+        }
+    }
+}
+
+impl From<ActionNode> for ActionTuple {
+    fn from(node: ActionNode) -> Self {
+        if node.options.is_default() {
+            ActionTuple::Simple(node.command, node.label)
+        } else {
+            ActionTuple::WithOptions(node.command, node.label, node.options)
         }
     }
 }
@@ -189,12 +213,26 @@ mod tests {
         .unwrap();
         assert_eq!(
             a.options,
-            ActionOptions { repeatable: true, ask: true, focus: true, terminal: true }
+            ActionOptions {
+                repeatable: true,
+                ask: true,
+                focus: true,
+                terminal: true
+            }
         );
     }
 
     #[test]
     fn unknown_field_rejected() {
         assert!(toml::from_str::<Config>("[appearance]\nhud_margins = 1").is_err());
+    }
+
+    #[test]
+    fn config_roundtrip_serialization() {
+        let src = include_str!("../../../examples/config.example.toml");
+        let parsed: Config = toml::from_str(src).unwrap();
+        let serialized = toml::to_string_pretty(&parsed).unwrap();
+        let reparsed: Config = toml::from_str(&serialized).unwrap();
+        assert_eq!(parsed.keys.len(), reparsed.keys.len());
     }
 }

@@ -38,7 +38,7 @@ impl ConfigError {
         let (line, col) = source
             .span()
             .map(|span| offset_to_line_col(content, span.start))
-            .unwrap_or((None, None));
+            .unzip();
         Self::Toml { source, line, col }
     }
 }
@@ -51,18 +51,18 @@ fn format_location(line: Option<usize>, col: Option<usize>) -> String {
     }
 }
 
-fn offset_to_line_col(content: &str, offset: usize) -> (Option<usize>, Option<usize>) {
-    let clamped = offset.min(content.len());
-    let prefix = &content[..clamped];
+fn offset_to_line_col(content: &str, offset: usize) -> (usize, usize) {
+    let prefix = &content[..offset.min(content.len())];
     let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
     let col = prefix
         .rsplit_once('\n')
-        .map(|(_, tail)| tail.chars().count() + 1)
-        .unwrap_or_else(|| prefix.chars().count() + 1);
-    (Some(line), Some(col))
+        .map_or(prefix, |(_, tail)| tail)
+        .chars()
+        .count()
+        + 1;
+    (line, col)
 }
 
-/// Errors that can occur when parsing a key binding notation.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum KeyBindingError {
     #[error("Key binding cannot be empty")]

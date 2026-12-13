@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::KeyBindingError;
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct KeyModifiers {
@@ -13,7 +13,7 @@ pub struct KeyModifiers {
 
 impl KeyModifiers {
     pub fn is_empty(&self) -> bool {
-        !self.ctrl && !self.alt && !self.shift && !self.super_key
+        *self == Self::default()
     }
 
     pub fn has_non_shift(&self) -> bool {
@@ -53,52 +53,42 @@ impl KeyBinding {
         Self { modifiers, code }.canonicalize()
     }
 
-    pub fn char(c: char) -> Self {
-        if c == ' ' {
-            Self::space()
-        } else {
-            Self {
-                modifiers: KeyModifiers::default(),
-                code: KeyCode::Char(c),
-            }
+    fn bare(code: KeyCode) -> Self {
+        Self {
+            modifiers: KeyModifiers::default(),
+            code,
         }
+    }
+
+    pub fn char(c: char) -> Self {
+        Self::bare(if c == ' ' {
+            KeyCode::Space
+        } else {
+            KeyCode::Char(c)
+        })
     }
 
     pub fn space() -> Self {
-        Self {
-            modifiers: KeyModifiers::default(),
-            code: KeyCode::Space,
-        }
+        Self::bare(KeyCode::Space)
     }
 
     pub fn escape() -> Self {
-        Self {
-            modifiers: KeyModifiers::default(),
-            code: KeyCode::Escape,
-        }
+        Self::bare(KeyCode::Escape)
     }
 
     pub fn backspace() -> Self {
-        Self {
-            modifiers: KeyModifiers::default(),
-            code: KeyCode::Backspace,
-        }
+        Self::bare(KeyCode::Backspace)
     }
 
     fn canonicalize(mut self) -> Self {
         match self.code {
-            KeyCode::Char(' ') => {
-                self.code = KeyCode::Space;
-            }
-            KeyCode::Char(c) if !self.modifiers.has_non_shift() => {
-                if self.modifiers.shift && c.is_ascii_alphabetic() {
-                    self.code = KeyCode::Char(c.to_ascii_uppercase());
-                    self.modifiers.shift = false;
-                }
-            }
+            KeyCode::Char(' ') => self.code = KeyCode::Space,
             KeyCode::Char(c) if self.modifiers.has_non_shift() => {
-                let lower = c.to_lowercase().next().unwrap_or(c);
-                self.code = KeyCode::Char(lower);
+                self.code = KeyCode::Char(c.to_lowercase().next().unwrap_or(c));
+            }
+            KeyCode::Char(c) if self.modifiers.shift && c.is_ascii_alphabetic() => {
+                self.code = KeyCode::Char(c.to_ascii_uppercase());
+                self.modifiers.shift = false;
             }
             _ => {}
         }
@@ -114,74 +104,62 @@ impl KeyBinding {
             return Err(KeyBindingError::Empty);
         }
 
-        if trimmed.chars().count() == 1 {
-            let c = trimmed.chars().next().unwrap();
+        if let Some(c) = single_char(trimmed) {
             return Ok(Self::char(c));
         }
 
-        if !(trimmed.starts_with('<') && trimmed.ends_with('>')) {
-            return Err(KeyBindingError::MissingBrackets(raw.to_string()));
-        }
-
-        let inner = &trimmed[1..trimmed.len() - 1];
+        let inner = trimmed
+            .strip_prefix('<')
+            .and_then(|s| s.strip_suffix('>'))
+            .ok_or_else(|| KeyBindingError::MissingBrackets(raw.to_string()))?;
         if inner.is_empty() {
             return Err(KeyBindingError::EmptyBrackets);
         }
 
-        let (mod_parts, key_str): (Vec<&str>, &str) = if inner == "-" {
-            (Vec::new(), "-")
+        let (mod_prefix, key_str) = if inner == "-" {
+            (None, "-")
         } else if let Some(prefix) = inner.strip_suffix("--") {
-            let mods = if prefix.is_empty() {
-                Vec::new()
-            } else {
-                prefix.split('-').collect()
-            };
-            (mods, "-")
+            (Some(prefix).filter(|p| !p.is_empty()), "-")
         } else {
-            let parts: Vec<&str> = inner.split('-').collect();
-            let (mods, key_part) = parts.split_at(parts.len() - 1);
-            (mods.to_vec(), key_part[0])
+            inner
+                .rsplit_once('-')
+                .map_or((None, inner), |(p, k)| (Some(p), k))
         };
         if key_str.is_empty() {
             return Err(KeyBindingError::MissingKeyName(raw.to_string()));
         }
 
-        let mut mods = KeyModifiers::default();
-        for m in mod_parts {
-            match m.to_ascii_lowercase().as_str() {
-                "c" | "ctrl" | "control" => mods.ctrl = true,
-                "a" | "alt" | "m" | "meta" => mods.alt = true,
-                "s" | "shift" => mods.shift = true,
-                "d" | "super" | "mod4" | "win" | "cmd" => mods.super_key = true,
-                other => {
-                    return Err(KeyBindingError::UnknownModifier {
-                        modifier: other.to_string(),
-                        raw: raw.to_string(),
-                    });
+        let mut modifiers = KeyModifiers::default();
+        if let Some(prefix) = mod_prefix {
+            for m in prefix.split('-') {
+                match m.to_ascii_lowercase().as_str() {
+                    "c" | "ctrl" | "control" => modifiers.ctrl = true,
+                    "a" | "alt" | "m" | "meta" => modifiers.alt = true,
+                    "s" | "shift" => modifiers.shift = true,
+                    "d" | "super" | "mod4" | "win" | "cmd" => modifiers.super_key = true,
+                    other => {
+                        return Err(KeyBindingError::UnknownModifier {
+                            modifier: other.to_string(),
+                            raw: raw.to_string(),
+                        });
+                    }
                 }
             }
         }
 
-        let code = parse_key_code(key_str)?;
-        Ok(Self {
-            modifiers: mods,
-            code,
-        }
-        .canonicalize())
+        Ok(Self::new(modifiers, parse_key_code(key_str)?))
     }
 
     fn append_modifiers(&self, s: &mut String) {
-        if self.modifiers.ctrl {
-            s.push_str("C-");
-        }
-        if self.modifiers.alt {
-            s.push_str("A-");
-        }
-        if self.modifiers.shift {
-            s.push_str("S-");
-        }
-        if self.modifiers.super_key {
-            s.push_str("D-");
+        for (enabled, prefix) in [
+            (self.modifiers.ctrl, "C-"),
+            (self.modifiers.alt, "A-"),
+            (self.modifiers.shift, "S-"),
+            (self.modifiers.super_key, "D-"),
+        ] {
+            if enabled {
+                s.push_str(prefix);
+            }
         }
     }
 
@@ -200,14 +178,6 @@ impl KeyBinding {
     }
 
     pub fn to_display_label(&self) -> String {
-        if self.modifiers.is_empty() {
-            return match self.code {
-                KeyCode::Space => "␣".to_string(),
-                KeyCode::Char(c) => c.to_string(),
-                _ => key_code_canonical_name(self.code),
-            };
-        }
-
         let mut s = String::new();
         self.append_modifiers(&mut s);
         match self.code {
@@ -219,9 +189,13 @@ impl KeyBinding {
     }
 }
 
+fn single_char(s: &str) -> Option<char> {
+    let mut chars = s.chars();
+    chars.next().filter(|_| chars.next().is_none())
+}
+
 fn parse_key_code(s: &str) -> Result<KeyCode, KeyBindingError> {
-    if s.chars().count() == 1 {
-        let c = s.chars().next().unwrap();
+    if let Some(c) = single_char(s) {
         return Ok(if c == ' ' {
             KeyCode::Space
         } else {
@@ -245,37 +219,34 @@ fn parse_key_code(s: &str) -> Result<KeyCode, KeyBindingError> {
         "pageup" | "page_up" | "prior" => Ok(KeyCode::PageUp),
         "pagedown" | "page_down" | "next" => Ok(KeyCode::PageDown),
         "insert" => Ok(KeyCode::Insert),
-        lower if lower.starts_with('f') => {
-            if let Ok(n) = lower[1..].parse::<u8>()
-                && (1..=24).contains(&n)
-            {
-                return Ok(KeyCode::Function(n));
-            }
-            Err(KeyBindingError::UnknownKey(s.to_string()))
-        }
-        _ => Err(KeyBindingError::UnknownKey(s.to_string())),
+        lower => lower
+            .strip_prefix('f')
+            .and_then(|rest| rest.parse::<u8>().ok())
+            .filter(|n| (1..=24).contains(n))
+            .map(KeyCode::Function)
+            .ok_or_else(|| KeyBindingError::UnknownKey(s.to_string())),
     }
 }
 
-fn key_code_canonical_name(code: KeyCode) -> String {
+fn key_code_canonical_name(code: KeyCode) -> Cow<'static, str> {
     match code {
-        KeyCode::Char(c) => c.to_string(),
-        KeyCode::Space => "Space".to_string(),
-        KeyCode::Enter => "CR".to_string(),
-        KeyCode::Tab => "Tab".to_string(),
-        KeyCode::Backspace => "BS".to_string(),
-        KeyCode::Delete => "Del".to_string(),
-        KeyCode::Escape => "Esc".to_string(),
-        KeyCode::Up => "Up".to_string(),
-        KeyCode::Down => "Down".to_string(),
-        KeyCode::Left => "Left".to_string(),
-        KeyCode::Right => "Right".to_string(),
-        KeyCode::Home => "Home".to_string(),
-        KeyCode::End => "End".to_string(),
-        KeyCode::PageUp => "PageUp".to_string(),
-        KeyCode::PageDown => "PageDown".to_string(),
-        KeyCode::Insert => "Insert".to_string(),
-        KeyCode::Function(n) => format!("F{n}"),
+        KeyCode::Char(c) => c.to_string().into(),
+        KeyCode::Space => "Space".into(),
+        KeyCode::Enter => "CR".into(),
+        KeyCode::Tab => "Tab".into(),
+        KeyCode::Backspace => "BS".into(),
+        KeyCode::Delete => "Del".into(),
+        KeyCode::Escape => "Esc".into(),
+        KeyCode::Up => "Up".into(),
+        KeyCode::Down => "Down".into(),
+        KeyCode::Left => "Left".into(),
+        KeyCode::Right => "Right".into(),
+        KeyCode::Home => "Home".into(),
+        KeyCode::End => "End".into(),
+        KeyCode::PageUp => "PageUp".into(),
+        KeyCode::PageDown => "PageDown".into(),
+        KeyCode::Insert => "Insert".into(),
+        KeyCode::Function(n) => format!("F{n}").into(),
     }
 }
 
@@ -304,64 +275,37 @@ mod tests {
 
     #[test]
     fn parse_and_canonicalize_vim_notations() {
-        assert_eq!(KeyBinding::parse("f").unwrap().to_canonical_string(), "f");
-        assert_eq!(KeyBinding::parse("F").unwrap().to_canonical_string(), "F");
-        assert_eq!(
-            KeyBinding::parse("<S-f>").unwrap().to_canonical_string(),
-            "F"
-        );
-        assert_eq!(
-            KeyBinding::parse(" ").unwrap().to_canonical_string(),
-            "<Space>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<space>").unwrap().to_canonical_string(),
-            "<Space>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<c-s-k>").unwrap().to_canonical_string(),
-            "<C-S-k>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<M-F12>").unwrap().to_canonical_string(),
-            "<A-F12>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<Super-CR>")
-                .unwrap()
-                .to_canonical_string(),
-            "<D-CR>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<C-->").unwrap().to_canonical_string(),
-            "<C-->"
-        );
-        assert_eq!(
-            KeyBinding::parse("<Space>").unwrap().to_display_label(),
-            "␣"
-        );
-        assert_eq!(
-            KeyBinding::parse("<C-S-k>").unwrap().to_display_label(),
-            "C-S-k"
-        );
-        assert_eq!(KeyBinding::parse("<").unwrap().to_canonical_string(), "<");
-        assert_eq!(
-            KeyBinding::parse("<S-1>").unwrap().to_canonical_string(),
-            "<S-1>"
-        );
-        assert_eq!(
-            KeyBinding::parse("<Esc>").unwrap().to_display_label(),
-            "Esc"
-        );
+        for (input, expected) in [
+            ("f", "f"),
+            ("F", "F"),
+            ("<S-f>", "F"),
+            (" ", "<Space>"),
+            ("<space>", "<Space>"),
+            ("<c-s-k>", "<C-S-k>"),
+            ("<M-F12>", "<A-F12>"),
+            ("<Super-CR>", "<D-CR>"),
+            ("<C-->", "<C-->"),
+            ("<", "<"),
+            ("<S-1>", "<S-1>"),
+        ] {
+            assert_eq!(
+                KeyBinding::parse(input).unwrap().to_canonical_string(),
+                expected
+            );
+        }
+
+        for (input, expected) in [("<Space>", "␣"), ("<C-S-k>", "C-S-k"), ("<Esc>", "Esc")] {
+            assert_eq!(
+                KeyBinding::parse(input).unwrap().to_display_label(),
+                expected
+            );
+        }
     }
 
     #[test]
     fn reject_invalid_notations() {
-        assert!(KeyBinding::parse("").is_err());
-        assert!(KeyBinding::parse("<C->").is_err());
-        assert!(KeyBinding::parse("<UnknownKey>").is_err());
-        assert!(KeyBinding::parse("<F0>").is_err());
-        assert!(KeyBinding::parse("<F25>").is_err());
-        assert!(KeyBinding::parse("abc").is_err());
+        for invalid in ["", "<C->", "<UnknownKey>", "<F0>", "<F25>", "abc"] {
+            assert!(KeyBinding::parse(invalid).is_err(), "{invalid}");
+        }
     }
 }
