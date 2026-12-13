@@ -25,10 +25,10 @@ export component BehaviorTab inherits Flickable {
 
     content := VerticalLayout {
         width: parent.width;
-        spacing: ThemeTokens.space-md;
+        spacing: ThemeTokens.space-sm;
         alignment: start;
 
-        // Timing & safety watchdog
+        // Card 1: Timing & Execution
         Rectangle {
             border-radius: ThemeTokens.radius-lg;
             background: ThemeTokens.bg-elevated;
@@ -37,19 +37,27 @@ export component BehaviorTab inherits Flickable {
 
             VerticalLayout {
                 padding: ThemeTokens.space-md;
-                spacing: ThemeTokens.space-md;
+                spacing: ThemeTokens.space-sm;
                 alignment: start;
+
+                Text {
+                    text: "Timing & Execution";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 600;
+                }
 
                 HorizontalLayout {
                     spacing: ThemeTokens.space-md;
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
-                        spacing: ThemeTokens.space-2xs;
+                        spacing: 1px;
                         Text {
                             text: "Delayed cheatsheet popover";
                             color: ThemeTokens.text-primary;
-                            font-size: ThemeTokens.font-md;
+                            font-size: ThemeTokens.font-sm;
+                            font-weight: 500;
                         }
                         Text {
                             text: "0 = show immediately";
@@ -58,10 +66,10 @@ export component BehaviorTab inherits Flickable {
                         }
                     }
                     Rectangle {
-                        width: 120px;
+                        width: 92px;
                         height: ThemeTokens.control-height-md;
                         border-radius: ThemeTokens.radius-sm;
-                        background: ThemeTokens.bg-primary;
+                        background: ThemeTokens.bg-sunken;
                         border-width: delay-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
                         border-color: delay-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
 
@@ -73,13 +81,19 @@ export component BehaviorTab inherits Flickable {
                             delay-input := TextInput {
                                 accessible-label: "Delayed cheatsheet popover in milliseconds";
                                 horizontal-stretch: 1;
-                                text: root.cheatsheet-delay-ms;
                                 input-type: InputType.number;
                                 single-line: true;
                                 color: ThemeTokens.text-primary;
                                 font-size: ThemeTokens.font-sm;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
+                                property <int> synced-delay-ms: root.cheatsheet-delay-ms;
+                                changed synced-delay-ms => {
+                                    if (!self.has-focus) {
+                                        self.text = self.synced-delay-ms;
+                                    }
+                                }
+                                init => { self.text = root.cheatsheet-delay-ms; }
                                 function commit-delay() {
                                     root.cheatsheet-delay-ms = self.text == "" ? 0 : Math.max(0, Math.round(self.text.to-float()));
                                     self.text = root.cheatsheet-delay-ms;
@@ -102,16 +116,16 @@ export component BehaviorTab inherits Flickable {
                             Text {
                                 text: "ms";
                                 color: ThemeTokens.text-secondary;
-                                font-size: ThemeTokens.font-sm;
+                                font-size: ThemeTokens.font-xs;
                                 vertical-alignment: center;
                             }
                         }
                     }
                 }
 
-                ToggleSwitch {
-                    label: "Hidden mode (only show on ?)";
-                    checked <=> root.cheatsheet-hidden;
+                Rectangle {
+                    height: ThemeTokens.divider-width;
+                    background: ThemeTokens.border-subtle;
                 }
 
                 HorizontalLayout {
@@ -119,12 +133,13 @@ export component BehaviorTab inherits Flickable {
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
-                        spacing: ThemeTokens.space-2xs;
+                        spacing: 1px;
                         opacity: idle-seg.disabled ? ThemeTokens.opacity-disabled : 1.0;
                         Text {
                             text: "Idle indicator";
                             color: ThemeTokens.text-primary;
-                            font-size: ThemeTokens.font-md;
+                            font-size: ThemeTokens.font-sm;
+                            font-weight: 500;
                         }
                         Text {
                             text: "Active while waiting for delay or in hidden mode";
@@ -134,6 +149,7 @@ export component BehaviorTab inherits Flickable {
                     }
                     idle-seg := SegmentedControl {
                         width: 200px;
+                        item-height: 22px;
                         disabled: !root.cheatsheet-hidden && root.cheatsheet-delay-ms <= 0;
                         options: ["Icon popup", "Invisible"];
                         active-index: root.cheatsheet-idle-mode == "invisible" ? 1 : 0;
@@ -143,12 +159,24 @@ export component BehaviorTab inherits Flickable {
                     }
                 }
 
+                Rectangle {
+                    height: ThemeTokens.divider-width;
+                    background: ThemeTokens.border-subtle;
+                }
+
                 SliderRow {
-                    label: "Input watchdog safety timeout";
+                    label: "Watchdog timeout";
+                    label-width: 130px;
+                    snap-step: 1.0;
                     value <=> root.watchdog-secs;
                     minimum: 3.0;
                     maximum: 30.0;
-                    unit: " secs";
+                    unit: " s";
+                }
+
+                Rectangle {
+                    height: ThemeTokens.divider-width;
+                    background: ThemeTokens.border-subtle;
                 }
 
                 HorizontalLayout {
@@ -157,7 +185,8 @@ export component BehaviorTab inherits Flickable {
                     Text {
                         text: "Terminal for TUI apps";
                         color: ThemeTokens.text-primary;
-                        font-size: ThemeTokens.font-md;
+                        font-size: ThemeTokens.font-sm;
+                        font-weight: 500;
                         vertical-alignment: center;
                     }
                     CustomDropdown {
@@ -169,35 +198,71 @@ export component BehaviorTab inherits Flickable {
                         }
                     }
                 }
+            }
+        }
 
-                ToggleSwitch {
-                    label: "Key repeat suppression";
-                    checked <=> root.key-repeat-suppression;
+        // Card 2: Options (2-column grid of 7 ToggleSwitches)
+        Rectangle {
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-elevated;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-md;
+                spacing: ThemeTokens.space-sm;
+                alignment: start;
+
+                Text {
+                    text: "Options";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-xs;
+                    font-weight: 600;
                 }
 
-                ToggleSwitch {
-                    label: "Auto-close after execution";
-                    checked <=> root.auto-close;
-                }
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-lg;
+                    alignment: stretch;
 
-                ToggleSwitch {
-                    label: "Show favicons for URL actions";
-                    checked <=> root.fetch-url-favicons;
-                }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: ThemeTokens.space-sm;
 
-                ToggleSwitch {
-                    label: "Show app icons in HUD";
-                    checked <=> root.show-app-icons;
-                }
+                        ToggleSwitch {
+                            label: "Hidden mode (only show on ?)";
+                            checked <=> root.cheatsheet-hidden;
+                        }
+                        ToggleSwitch {
+                            label: "Key repeat suppression";
+                            checked <=> root.key-repeat-suppression;
+                        }
+                        ToggleSwitch {
+                            label: "Auto-close after execution";
+                            checked <=> root.auto-close;
+                        }
+                        ToggleSwitch {
+                            label: "Show favicons for URL actions";
+                            checked <=> root.fetch-url-favicons;
+                        }
+                    }
 
-                ToggleSwitch {
-                    label: "Auto-reload config on file change";
-                    checked <=> root.auto-reload-config;
-                }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: ThemeTokens.space-sm;
 
-                ToggleSwitch {
-                    label: "Allow external URL triggers";
-                    checked <=> root.allow-external-url-triggers;
+                        ToggleSwitch {
+                            label: "Show app icons in HUD";
+                            checked <=> root.show-app-icons;
+                        }
+                        ToggleSwitch {
+                            label: "Auto-reload config on file change";
+                            checked <=> root.auto-reload-config;
+                        }
+                        ToggleSwitch {
+                            label: "Allow external URL triggers";
+                            checked <=> root.allow-external-url-triggers;
+                        }
+                    }
                 }
             }
         }

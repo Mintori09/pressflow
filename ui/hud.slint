@@ -11,7 +11,7 @@ export { HudChordItem }
 
 component HudCard inherits Rectangle {
     in property <bool> has-error: false;
-    in property <color> default-border: ThemeTokens.border-strong;
+    in property <color> default-border: ThemeTokens.border-subtle;
 
     border-radius: ThemeTokens.corner-radius;
     border-width: root.has-error ? max(2px, ThemeTokens.hud-border-width) : ThemeTokens.hud-border-width;
@@ -38,9 +38,21 @@ export component HudWindow inherits Window {
     in property <string> repeat-hint: "";
     in property <bool> is-repeat-mode: false;
     in property <bool> is-input-mode: false;
+    changed is-input-mode => {
+        if (self.is-input-mode && !self.is-confirm-mode) {
+            input_panel.focus-panel();
+        }
+    }
     in property <string> input-prompt: "";
     in-out property <string> input-value: "";
     in property <bool> is-confirm-mode: false;
+    changed is-confirm-mode => {
+        if (self.is-confirm-mode) {
+            confirm_panel.focus-panel();
+        } else if (self.is-input-mode) {
+            input_panel.focus-panel();
+        }
+    }
     in property <string> confirm-label: "";
     in property <string> confirm-command: "";
     callback input-submitted(string);
@@ -48,8 +60,8 @@ export component HudWindow inherits Window {
     callback confirmed();
     callback confirm-cancelled();
 
-    out property <length> card-x: root.is-confirm-mode ? confirm_card.x : (root.is-input-mode ? input_card.x : (root.compact-indicator ? indicator_card.x : (root.layout == "which-key" ? which_key_card.x : classic_card.x)));
-    out property <length> card-y: root.is-confirm-mode ? confirm_card.y : (root.is-input-mode ? input_card.y : (root.compact-indicator ? indicator_card.y : (root.layout == "which-key" ? which_key_card.y : classic_card.y)));
+    out property <length> card-x: root.is-confirm-mode ? confirm_card.absolute-position.x : (root.is-input-mode ? input_card.absolute-position.x : (root.compact-indicator ? indicator_card.absolute-position.x : (root.layout == "which-key" ? which_key_card.absolute-position.x : classic_card.absolute-position.x)));
+    out property <length> card-y: root.is-confirm-mode ? confirm_card.absolute-position.y : (root.is-input-mode ? input_card.absolute-position.y : (root.compact-indicator ? indicator_card.absolute-position.y : (root.layout == "which-key" ? which_key_card.absolute-position.y : classic_card.absolute-position.y)));
     out property <length> card-width: root.is-confirm-mode ? confirm_card.width : (root.is-input-mode ? input_card.width : (root.compact-indicator ? indicator_card.width : (root.layout == "which-key" ? which_key_card.width : classic_card.width)));
     out property <length> card-height: root.is-confirm-mode ? confirm_card.height : (root.is-input-mode ? input_card.height : (root.compact-indicator ? indicator_card.height : (root.layout == "which-key" ? which_key_card.height : classic_card.height)));
     out property <length> card-radius: ThemeTokens.corner-radius;
@@ -64,17 +76,20 @@ export component HudWindow inherits Window {
         visible: root.is-confirm-mode;
         alignment: center;
 
-        confirm_card := HudCard {
-            width: 420px;
-            has-error: root.has-error;
+        HorizontalLayout {
+            alignment: center;
+            confirm_card := HudCard {
+                width: 340px;
+                has-error: root.has-error;
 
-            HudConfirmPanel {
-                width: 100%;
-                breadcrumb: root.breadcrumb;
-                action-label: root.confirm-label;
-                action-command: root.confirm-command;
-                confirmed => { root.confirmed(); }
-                cancelled => { root.confirm-cancelled(); }
+                confirm_panel := HudConfirmPanel {
+                    width: 100%;
+                    breadcrumb: root.breadcrumb;
+                    action-label: root.confirm-label;
+                    action-command: root.confirm-command;
+                    confirmed => { root.confirmed(); }
+                    cancelled => { root.confirm-cancelled(); }
+                }
             }
         }
     }
@@ -84,17 +99,20 @@ export component HudWindow inherits Window {
         visible: root.is-input-mode && !root.is-confirm-mode;
         alignment: center;
 
-        input_card := HudCard {
-            width: 460px;
-            has-error: root.has-error;
+        HorizontalLayout {
+            alignment: center;
+            input_card := HudCard {
+                width: 340px;
+                has-error: root.has-error;
 
-            HudInputPanel {
-                width: 100%;
-                breadcrumb: root.breadcrumb;
-                prompt-label: root.input-prompt;
-                input-value <=> root.input-value;
-                submitted(text) => { root.input-submitted(text); }
-                cancelled => { root.input-cancelled(); }
+                input_panel := HudInputPanel {
+                    width: 100%;
+                    breadcrumb: root.breadcrumb;
+                    prompt-label: root.input-prompt;
+                    input-value <=> root.input-value;
+                    submitted(text) => { root.input-submitted(text); }
+                    cancelled => { root.input-cancelled(); }
+                }
             }
         }
     }
@@ -106,8 +124,8 @@ export component HudWindow inherits Window {
         HorizontalLayout {
             alignment: center;
             indicator_card := HudCard {
-                width: root.compact-keys != "" ? Math.min(380px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 48px;
-                height: 48px;
+                width: root.compact-keys != "" ? Math.min(380px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 40px;
+                height: 30px;
                 has-error: root.has-error;
                 default-border: ThemeTokens.accent;
 
@@ -145,7 +163,7 @@ export component HudWindow inherits Window {
                 repeat-hint: root.repeat-hint;
                 is-loading: root.is-loading;
                 loading-label: root.loading-label;
-                items: root.items;
+                items: root.layout == "which-key" ? root.items : [];
                 columns: root.columns;
                 any-icons: root.any-icons;
             }
@@ -159,8 +177,8 @@ export component HudWindow inherits Window {
         VerticalLayout {
             alignment: start;
             classic_card := HudCard {
-                min-width: root.layout == "compact" ? 380px : 0px;
-                max-width: root.layout == "compact" ? 380px : 100000px;
+                min-width: root.layout == "compact" ? 290px : 360px;
+                max-width: root.layout == "compact" ? 290px : 360px;
                 has-error: root.has-error;
 
                 HudClassicPanel {
@@ -171,7 +189,7 @@ export component HudWindow inherits Window {
                     is-repeat-mode: root.is-repeat-mode;
                     is-loading: root.is-loading;
                     loading-label: root.loading-label;
-                    items: root.items;
+                    items: root.layout != "which-key" ? root.items : [];
                     any-icons: root.any-icons;
                 }
             }

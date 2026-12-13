@@ -3,13 +3,13 @@ import { ThemeTokens } from "../tokens.slint";
 
 export component CustomDropdown inherits Rectangle {
     in property <[string]> options: [];
-    in-out property <string> current-value: "";
+    in property <string> current-value: "";
     in property <string> accessible-name: current-value;
     callback selected(string);
 
     height: ThemeTokens.control-height-lg;
     border-radius: ThemeTokens.radius-sm;
-    background: ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
+    background: ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-secondary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
     border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
     animate background { duration: ThemeTokens.duration-normal; }
@@ -59,10 +59,11 @@ export component CustomDropdown inherits Rectangle {
     }
 
     popup := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
         width: root.width;
-        height: min(root.options.length * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs) + ThemeTokens.space-xs * 2, 260px);
+        height: min(max(root.options.length, 1) * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs) + ThemeTokens.space-xs * 2, 260px);
 
         Rectangle {
             width: 100%;
@@ -80,6 +81,15 @@ export component CustomDropdown inherits Rectangle {
                 VerticalLayout {
                     padding: ThemeTokens.space-xs;
                     spacing: ThemeTokens.space-3xs;
+
+                    if root.options.length == 0 : Text {
+                        height: ThemeTokens.control-height-sm;
+                        text: "No options";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
 
                     for opt in root.options : Rectangle {
                         height: ThemeTokens.control-height-sm;
@@ -100,7 +110,6 @@ export component CustomDropdown inherits Rectangle {
                         opt-ta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
-                                root.current-value = opt;
                                 root.selected(opt);
                                 popup.close();
                             }

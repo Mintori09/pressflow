@@ -9,37 +9,30 @@ export component HudConfirmPanel inherits VerticalLayout {
     callback confirmed();
     callback cancelled();
 
-    padding: ThemeTokens.space-md;
-    spacing: ThemeTokens.space-md;
+    padding: ThemeTokens.space-sm;
+    spacing: ThemeTokens.space-xs;
 
-    // Header bar
-    Rectangle {
-        height: ThemeTokens.control-height-lg;
-        border-radius: ThemeTokens.corner-radius-inner;
-        background: ThemeTokens.bg-secondary;
+    // Inline Header
+    HorizontalLayout {
+        height: 20px;
+        spacing: ThemeTokens.space-sm;
 
-        HorizontalLayout {
-            padding-left: ThemeTokens.space-md;
-            padding-right: ThemeTokens.space-md;
-            spacing: ThemeTokens.space-sm;
+        Text {
+            text: root.breadcrumb;
+            color: ThemeTokens.accent-text;
+            font-size: ThemeTokens.font-sm;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
 
-            Text {
-                text: root.breadcrumb;
-                color: ThemeTokens.accent;
-                font-size: ThemeTokens.font-md;
-                font-weight: 700;
-                vertical-alignment: center;
-            }
-
-            Text {
-                horizontal-stretch: 1;
-                min-width: 0;
-                overflow: elide;
-                text: "Confirm action";
-                color: ThemeTokens.text-secondary;
-                font-size: ThemeTokens.font-sm;
-                vertical-alignment: center;
-            }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            overflow: elide;
+            text: "Confirm action";
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
         }
     }
 
@@ -76,9 +69,12 @@ export component HudConfirmPanel inherits VerticalLayout {
     }
 
     // Keyboard listener + Yes / No buttons
+    public function focus-panel() {
+        fs.focus();
+    }
+
     fs := FocusScope {
         height: ThemeTokens.control-height-md;
-        init => { self.focus(); }
 
         key-pressed(event) => {
             if (event.text == "y" || event.text == "Y" || event.text == Key.Return) {

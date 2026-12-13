@@ -16,56 +16,59 @@ export component HudClassicPanel inherits VerticalLayout {
     in property <[HudChordItem]> items: [];
     in property <bool> any-icons: false;
 
-    padding: ThemeTokens.space-lg;
-    spacing: ThemeTokens.space-md;
+    padding: ThemeTokens.space-sm;
+    spacing: ThemeTokens.space-xs;
 
-    // Header bar
-    Rectangle {
-        height: ThemeTokens.control-height-lg;
-        border-radius: ThemeTokens.corner-radius-inner;
-        background: ThemeTokens.bg-secondary;
+    // Header bar (22px inline + divider)
+    HorizontalLayout {
+        height: 22px;
+        padding-left: ThemeTokens.space-2xs;
+        padding-right: ThemeTokens.space-2xs;
+        spacing: ThemeTokens.space-sm;
+        alignment: space-between;
 
         HorizontalLayout {
-            padding-left: ThemeTokens.space-md;
-            padding-right: ThemeTokens.space-md;
-            spacing: ThemeTokens.space-md;
-            alignment: space-between;
-
-            HorizontalLayout {
-                spacing: ThemeTokens.space-sm;
-                Text {
-                    text: "Pressflow";
-                    color: ThemeTokens.text-primary;
-                    font-size: ThemeTokens.font-md;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                if root.is-sticky : HudStatusPill {
-                    label: "Pinned";
-                }
-                if root.is-repeat-mode : HudStatusPill {
-                    label: "Repeat";
-                    strong: true;
-                }
-                Text {
-                    text: root.breadcrumb;
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-md;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-            }
-
+            spacing: ThemeTokens.space-sm;
             Text {
-                horizontal-stretch: 1;
-                min-width: 0;
-                overflow: elide;
-                text: root.error-message != "" ? root.error-message : root.prompt-hint;
-                color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.text-secondary;
+                text: "Pressflow";
+                color: ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
+                font-weight: 700;
                 vertical-alignment: center;
             }
+            if root.is-sticky : HudStatusPill {
+                label: "Pinned";
+            }
+            if root.is-repeat-mode : HudStatusPill {
+                label: "Repeat";
+                strong: true;
+            }
+            Text {
+                text: root.breadcrumb;
+                color: ThemeTokens.accent-text;
+                font-size: ThemeTokens.font-sm;
+                font-weight: 700;
+                vertical-alignment: center;
+                min-width: 0;
+                overflow: elide;
+            }
         }
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            overflow: elide;
+            text: root.error-message != "" ? root.error-message : root.prompt-hint;
+            color: root.error-message != "" ? ThemeTokens.danger : ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-xs;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+
+    Rectangle {
+        height: ThemeTokens.divider-width;
+        background: ThemeTokens.border-subtle;
     }
 
     // Loading state for dynamic actions
@@ -80,51 +83,55 @@ export component HudClassicPanel inherits VerticalLayout {
     }
 
     // Chord items list
-    if root.items.length > 0 : VerticalLayout {
-        spacing: ThemeTokens.space-sm;
+    if !root.is-loading && root.items.length > 0 : VerticalLayout {
+        spacing: 2px;
         for item in root.items : HorizontalLayout {
-            spacing: ThemeTokens.space-md;
-            height: 36px;
+            spacing: ThemeTokens.space-sm;
+            height: 26px;
 
             KeycapBadge {
                 key-char: item.key;
                 active: item.active;
+                y: (parent.height - self.height) / 2;
             }
 
             if root.any-icons : Rectangle {
-                width: ThemeTokens.icon-size-lg;
+                width: ThemeTokens.icon-size-sm;
                 if item.has-icon : Image {
                     source: item.icon;
-                    width: ThemeTokens.icon-size-lg;
-                    height: ThemeTokens.icon-size-lg;
+                    width: ThemeTokens.icon-size-sm;
+                    height: ThemeTokens.icon-size-sm;
                     y: (parent.height - self.height) / 2;
                     image-fit: contain;
                 }
             }
 
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 1;
+            Text {
+                text: item.label;
+                color: item.active ? ThemeTokens.accent : ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-sm;
+                font-weight: 600;
+                vertical-alignment: center;
                 min-width: 0;
-                Text {
-                    text: item.label;
-                    color: item.active ? ThemeTokens.accent : ThemeTokens.text-primary;
-                    font-size: ThemeTokens.font-md;
-                    font-weight: 600;
-                    overflow: elide;
-                }
-                if item.desc != "" : Text {
-                    text: item.desc;
-                    color: ThemeTokens.text-secondary;
-                    font-size: ThemeTokens.font-xs;
-                    overflow: elide;
-                }
+                overflow: elide;
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            if item.desc != "" : Text {
+                text: item.desc;
+                color: ThemeTokens.text-muted;
+                font-size: ThemeTokens.font-xs;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
+                max-width: 140px;
             }
 
             if item.is-group : Text {
                 text: "›";
-                color: ThemeTokens.accent;
-                font-size: ThemeTokens.font-xl;
+                color: ThemeTokens.accent-text;
+                font-size: ThemeTokens.font-lg;
                 font-weight: 700;
                 vertical-alignment: center;
             }
