@@ -35,8 +35,8 @@ fmt-check:
     cargo fmt --all -- --check
 
 # Run Clippy linter with warnings treated as errors
-lint:
-    cargo clippy --all-targets --all-features -- -D warnings
+lint member="" *args:
+    cargo clippy {{ if member != "" { "-p " + member } else { "--workspace" } }} --all-targets --all-features -- -D warnings {{args}}
 
 # Run all tests
 test *args:
