@@ -27,7 +27,6 @@ export component ChordTreeRow inherits Rectangle {
     in-out property <string> drag-preview-label: "";
     callback update-key(int, string);
     callback set-type(int, string);
-    callback browse-path(int, bool);
     callback toggle-focus-app(int);
     callback toggle-repeat-mode(int);
     callback toggle-input(int);
@@ -44,8 +43,6 @@ export component ChordTreeRow inherits Rectangle {
     callback add-child-group(int);
     callback duplicate-node(int);
     callback export-node(int);
-    callback open-snippet-editor(int);
-    callback open-file-app-picker(int);
     callback drag-move(int, length, length);
     callback drag-drop(int, length, length);
     callback drag-cancel();
@@ -533,8 +530,6 @@ export component ChordTreeRow inherits Rectangle {
 
                 if node.command == "" : Text {
                     text: node.action-type == "URL" ? "https://..." :
-                          node.action-type == "File" ? "/path/to/file" :
-                          node.action-type == "Folder" ? "/path/to/folder" :
                           node.action-type == "Key" ? "Ctrl+Shift+B" :
                           node.action-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
                     color: ThemeTokens.text-secondary;
@@ -658,29 +653,6 @@ export component ChordTreeRow inherits Rectangle {
                 }
             }
 
-            if node.action-type == "Snippet" : ActionButton {
-                label: "Edit...";
-                accessible-name: "Edit snippet in modal";
-                btn-width: 54px;
-                btn-height: ThemeTokens.control-height-md;
-                clicked => { root.open-snippet-editor(idx); }
-            }
-
-            if node.action-type == "File" || node.action-type == "Folder" : ActionButton {
-                label: "App...";
-                accessible-name: "Choose application to open with";
-                btn-width: 52px;
-                btn-height: ThemeTokens.control-height-md;
-                clicked => { root.open-file-app-picker(idx); }
-            }
-
-            if node.action-type == "File" || node.action-type == "Folder" : ActionButton {
-                label: "Browse...";
-                accessible-name: "Browse file or folder";
-                btn-width: 64px;
-                btn-height: ThemeTokens.control-height-md;
-                clicked => { root.browse-path(idx, node.action-type == "Folder"); }
-            }
         }
 
         if node.ask : Rectangle {

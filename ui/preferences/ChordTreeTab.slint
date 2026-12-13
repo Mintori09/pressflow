@@ -10,13 +10,12 @@ export { DesktopAppItem, TreeNodeItem }
 export component ChordTreeTab inherits VerticalLayout {
     in property <[TreeNodeItem]> nodes: [];
     in property <[DesktopAppItem]> desktop-apps: [];
-    in property <[string]> action-type-options: ["Application", "Command", "WM", "URL", "File", "Folder", "Media", "Volume", "Key", "Snippet"];
+    in property <[string]> action-type-options: ["Application", "Command", "WM", "URL", "Media", "Volume", "Key", "Snippet"];
     pure callback plugin-action-options(string) -> [string];
     in property <int> duplicate-count: 0;
     in-out property <string> search-query: "";
     callback update-key(int, string);
     callback set-type(int, string);
-    callback browse-path(int, bool);
     callback toggle-focus-app(int);
     callback toggle-repeat-mode(int);
     callback toggle-input(int);
@@ -42,8 +41,6 @@ export component ChordTreeTab inherits VerticalLayout {
     callback drag-cancel();
     callback sort-tree(string);
     callback open-import-modal();
-    callback open-snippet-editor(int);
-    callback open-file-app-picker(int);
     callback export-all();
     callback export-node(int);
     property <int> recording-key-idx: -1;
@@ -214,7 +211,6 @@ export component ChordTreeTab inherits VerticalLayout {
                     drag-preview-label <=> root.drag-preview-label;
                     update-key(i, k) => { root.update-key(i, k); }
                     set-type(i, t) => { root.set-type(i, t); }
-                    browse-path(i, is_folder) => { root.browse-path(i, is_folder); }
                     toggle-focus-app(i) => { root.toggle-focus-app(i); }
                     toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
                     toggle-input(i) => { root.toggle-input(i); }
@@ -231,8 +227,6 @@ export component ChordTreeTab inherits VerticalLayout {
                     add-child-group(i) => { root.add-child-group(i); }
                     duplicate-node(i) => { root.duplicate-node(i); }
                     export-node(i) => { root.export-node(i); }
-                    open-snippet-editor(i) => { root.open-snippet-editor(i); }
-                    open-file-app-picker(i) => { root.open-file-app-picker(i); }
                     drag-move(i, x, y) => { root.drag-move(i, x, y); }
                     drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
                     drag-cancel => { root.drag-cancel(); }
