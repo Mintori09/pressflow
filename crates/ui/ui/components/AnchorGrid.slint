@@ -23,23 +23,23 @@ export component AnchorGrid inherits Rectangle {
         { id: "bottom-right", glyph: "↘", label: "Bottom Right" },
     ];
 
-    width: 22px * 3 + 3px * 2 + 4px * 2;
-    height: 22px * 3 + 3px * 2 + 4px * 2;
+    width: ThemeTokens.control-height-sm * 3 + ThemeTokens.space-3xs * 2 + ThemeTokens.space-2xs * 2;
+    height: ThemeTokens.control-height-sm * 3 + ThemeTokens.space-3xs * 2 + ThemeTokens.space-2xs * 2;
     border-radius: ThemeTokens.radius-md;
     background: ThemeTokens.bg-sunken;
     border-width: ThemeTokens.border-width;
     border-color: ThemeTokens.border-subtle;
 
     GridLayout {
-        padding: 4px;
-        spacing: 3px;
+        padding: ThemeTokens.space-2xs;
+        spacing: ThemeTokens.space-3xs;
 
         for cell[idx] in root.cells : Rectangle {
             property <bool> is-selected: root.effective-anchor == cell.id;
             row: Math.floor(idx / 3);
             col: Math.mod(idx, 3);
-            width: 22px;
-            height: 22px;
+            width: ThemeTokens.control-height-sm;
+            height: ThemeTokens.control-height-sm;
             border-radius: ThemeTokens.radius-sm;
             background: is-selected ? ThemeTokens.accent : (ta.has-hover ? ThemeTokens.bg-hover : transparent);
             accessible-role: button;

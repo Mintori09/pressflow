@@ -14,7 +14,7 @@ export component HudConfirmPanel inherits VerticalLayout {
 
     // Inline Header
     HorizontalLayout {
-        height: 20px;
+        height: ThemeTokens.control-height-sm;
         spacing: ThemeTokens.space-sm;
 
         Text {
@@ -27,7 +27,7 @@ export component HudConfirmPanel inherits VerticalLayout {
 
         Text {
             horizontal-stretch: 1;
-            min-width: 0;
+            min-width: 0px;
             overflow: elide;
             text: "Confirm action";
             color: ThemeTokens.text-secondary;

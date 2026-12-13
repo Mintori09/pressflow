@@ -5,6 +5,7 @@ import { AppearanceTab } from "preferences/AppearanceTab.slint";
 import { BehaviorTab } from "preferences/BehaviorTab.slint";
 import { ChordTreeTab, TreeNodeItem, DesktopAppItem } from "preferences/ChordTreeTab.slint";
 import { ImportModal } from "preferences/modals/ImportModal.slint";
+import { ConflictModal } from "preferences/modals/ConflictModal.slint";
 
 export { TreeNodeItem, DesktopAppItem, ThemeTokens }
 
@@ -143,7 +144,6 @@ export component PreferencesWindow inherits Window {
                 options: ["Appearance", "Behavior", "Chords"];
                 active-index: root.active-tab;
                 selected(idx) => { root.active-tab = idx; }
-                item-height: 24px;
             }
         }
 
@@ -303,6 +303,13 @@ export component PreferencesWindow inherits Window {
         close-import-modal => { root.close-import-modal(); }
         load-import-file => { root.load-import-file(); }
         apply-import-modal => { root.apply-import-modal(); }
+    }
+
+    // External Config Conflict Modal Overlay
+    if root.conflict-modal-open : ConflictModal {
+        conflict-overwrite => { root.conflict-overwrite(); }
+        conflict-reload => { root.conflict-reload(); }
+        conflict-cancel => { root.conflict-cancel(); }
     }
 
 }

@@ -1,5 +1,6 @@
 // Inline input prompt shown on the HUD for actions that need {input}.
 import { ThemeTokens } from "../tokens.slint";
+import { TextField } from "../components/TextField.slint";
 
 export component HudInputPanel inherits VerticalLayout {
     in property <string> breadcrumb: "[root]";
@@ -12,12 +13,12 @@ export component HudInputPanel inherits VerticalLayout {
     spacing: ThemeTokens.space-xs;
 
     public function focus-panel() {
-        input-field.focus();
+        input-field.focus-input();
     }
 
     // Inline Header
     HorizontalLayout {
-        height: 20px;
+        height: ThemeTokens.control-height-sm;
         spacing: ThemeTokens.space-sm;
 
         Text {
@@ -30,7 +31,7 @@ export component HudInputPanel inherits VerticalLayout {
 
         Text {
             horizontal-stretch: 1;
-            min-width: 0;
+            min-width: 0px;
             overflow: elide;
             text: root.prompt-label;
             color: ThemeTokens.text-secondary;
@@ -39,33 +40,13 @@ export component HudInputPanel inherits VerticalLayout {
         }
     }
 
-    // Text field (28px)
-    Rectangle {
-        height: 28px;
-        clip: true;
+    input-field := TextField {
         border-radius: ThemeTokens.corner-radius-small;
-        background: ThemeTokens.bg-primary;
-        border-width: input-field.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-        border-color: input-field.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-strong;
-
-        input-field := TextInput {
-            x: ThemeTokens.space-sm;
-            width: parent.width - ThemeTokens.space-sm * 2;
-            height: 100%;
-            text <=> root.input-value;
-            color: ThemeTokens.text-primary;
-            font-size: ThemeTokens.font-md;
-            vertical-alignment: center;
-            accessible-label: root.prompt-label;
-            accepted => { root.submitted(self.text); }
-            key-pressed(event) => {
-                if (event.text == Key.Escape) {
-                    root.cancelled();
-                    return accept;
-                }
-                return reject;
-            }
-        }
+        font-size: ThemeTokens.font-md;
+        text <=> root.input-value;
+        accessible-name: root.prompt-label;
+        accepted(val) => { root.submitted(val); }
+        escape-pressed => { root.cancelled(); }
     }
 
     Text {

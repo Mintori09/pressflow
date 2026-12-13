@@ -1,0 +1,102 @@
+// External config conflict modal overlay.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+
+export component ConflictModal inherits Rectangle {
+    callback conflict-overwrite();
+    callback conflict-reload();
+    callback conflict-cancel();
+
+    width: 100%;
+    height: 100%;
+    background: ThemeTokens.scrim;
+    init => { esc-scope.focus(); }
+
+    TouchArea {
+        clicked => { /* trap clicks */ }
+    }
+
+    esc-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.conflict-cancel();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: 440px;
+            min-height: 210px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-lg;
+                spacing: ThemeTokens.space-md;
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    Text {
+                        text: "Config file conflict";
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-lg;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    ActionButton {
+                        label: "×";
+                        accessible-name: "Close conflict dialog";
+                        btn-width: ThemeTokens.control-height-sm;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.conflict-cancel(); }
+                    }
+                }
+
+                Text {
+                    text: "The configuration file was modified on disk while you have unsaved changes. Choose whether to reload the file from disk or overwrite it with your current edits.";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-md;
+                    wrap: word-wrap;
+                    vertical-stretch: 1;
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    alignment: end;
+
+                    ActionButton {
+                        label: "Cancel";
+                        variant: "secondary";
+                        btn-width: 84px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.conflict-cancel(); }
+                    }
+
+                    ActionButton {
+                        label: "Reload from disk";
+                        variant: "secondary";
+                        btn-width: 124px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.conflict-reload(); }
+                    }
+
+                    ActionButton {
+                        label: "Overwrite";
+                        variant: "danger";
+                        btn-width: 96px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.conflict-overwrite(); }
+                    }
+                }
+            }
+        }
+    }
+}

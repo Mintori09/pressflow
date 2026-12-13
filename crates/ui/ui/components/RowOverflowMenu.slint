@@ -2,8 +2,8 @@ import { ThemeTokens } from "../tokens.slint";
 
 component MenuRowItem inherits Rectangle {
     in property <string> label;
-    in property <bool> disabled: false;
     in property <bool> danger: false;
+    in property <bool> disabled: false;
     callback clicked();
 
     height: ThemeTokens.control-height-sm;
@@ -58,12 +58,13 @@ export component RowOverflowMenu inherits Rectangle {
     background: ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-secondary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
     border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-    animate background { duration: ThemeTokens.duration-fast; }
+    animate background { duration: ThemeTokens.duration-normal; }
 
     accessible-role: button;
     accessible-label: "More actions";
 
     fs := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 menu.show();
@@ -87,7 +88,6 @@ export component RowOverflowMenu inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            fs.focus();
             menu.show();
         }
     }

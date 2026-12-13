@@ -2,6 +2,7 @@
 import { ThemeTokens } from "../../tokens.slint";
 import { ActionButton } from "../../components/ActionButton.slint";
 import { CustomDropdown } from "../../components/CustomDropdown.slint";
+import { TextField } from "../../components/TextField.slint";
 
 export component ChordTreeToolbar inherits HorizontalLayout {
     in-out property <string> search-query: "";
@@ -15,36 +16,14 @@ export component ChordTreeToolbar inherits HorizontalLayout {
     spacing: ThemeTokens.space-sm;
     height: ThemeTokens.control-height-lg;
 
-    Rectangle {
+    TextField {
         horizontal-stretch: 1;
-        border-radius: ThemeTokens.radius-sm;
-        background: ThemeTokens.bg-elevated;
-        border-width: search-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-        border-color: search-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-
-        if root.search-query == "" : Text {
-            x: ThemeTokens.space-sm;
-            width: parent.width - ThemeTokens.space-sm * 2;
-            height: 100%;
-            text: "Search chords...";
-            color: ThemeTokens.text-secondary;
-            font-size: ThemeTokens.font-sm;
-            vertical-alignment: center;
-        }
-
-        search-input := TextInput {
-            accessible-label: "Search chords";
-            x: ThemeTokens.space-sm;
-            width: parent.width - ThemeTokens.space-sm * 2;
-            height: 100%;
-            text <=> root.search-query;
-            color: ThemeTokens.text-primary;
-            font-size: ThemeTokens.font-sm;
-            vertical-alignment: center;
-            single-line: true;
-            edited => {
-                root.filter-nodes(self.text);
-            }
+        bg: ThemeTokens.bg-elevated;
+        text <=> root.search-query;
+        placeholder: "Search chords...";
+        accessible-name: "Search chords";
+        edited(val) => {
+            root.filter-nodes(val);
         }
     }
 

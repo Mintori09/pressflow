@@ -52,7 +52,7 @@ export component BehaviorTab inherits Flickable {
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
-                        spacing: 1px;
+                        spacing: ThemeTokens.space-3xs;
                         Text {
                             text: "Delayed cheatsheet popover";
                             color: ThemeTokens.text-primary;
@@ -133,7 +133,7 @@ export component BehaviorTab inherits Flickable {
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
-                        spacing: 1px;
+                        spacing: ThemeTokens.space-3xs;
                         opacity: idle-seg.disabled ? ThemeTokens.opacity-disabled : 1.0;
                         Text {
                             text: "Idle indicator";
@@ -149,7 +149,7 @@ export component BehaviorTab inherits Flickable {
                     }
                     idle-seg := SegmentedControl {
                         width: 200px;
-                        item-height: 22px;
+                        item-height: ThemeTokens.control-height-sm;
                         disabled: !root.cheatsheet-hidden && root.cheatsheet-delay-ms <= 0;
                         options: ["Icon popup", "Invisible"];
                         active-index: root.cheatsheet-idle-mode == "invisible" ? 1 : 0;

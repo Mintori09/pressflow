@@ -12,11 +12,13 @@ export global ThemeTokens {
     out property <color> bg-primary: dark-mode ? #141519 : #f5f6f8;
     out property <color> bg-elevated: dark-mode ? #1c1e24 : #ffffff;
     out property <color> bg-secondary: dark-mode ? #252830 : #eceef2;
+    out property <color> bg-secondary-subtle: bg-secondary.with-alpha(0.6);
     out property <color> bg-sunken: dark-mode ? #0f1014 : #e6e9ef;
     out property <color> bg-hover: dark-mode ? #ffffff.with-alpha(0.055) : #0f172a.with-alpha(0.045);
     out property <color> bg-control-hover: dark-mode ? #2f333d : #e2e5ec;
     out property <color> bg-control-pressed: dark-mode ? #1e2128 : #d5d9e2;
     out property <color> border-subtle: dark-mode ? #ffffff.with-alpha(0.08) : #0f172a.with-alpha(0.09);
+    out property <color> bg-scrollbar-hover: border-subtle.with-alpha(0.35);
     out property <color> border-strong: dark-mode ? #ffffff.with-alpha(0.16) : #0f172a.with-alpha(0.18);
 
     // Typography
@@ -60,6 +62,7 @@ export global ThemeTokens {
 
     // Opacity
     out property <float> opacity-disabled: 0.45;
+    out property <float> opacity-drag: 0.92;
 
     // Component metrics (heights & icon sizes reused across the UI)
     out property <length> control-height-xs: 16px;
@@ -82,6 +85,18 @@ export global ThemeTokens {
     out property <length> font-sm: 11.5px;
     out property <length> font-md: 12px;
     out property <length> font-lg: 13.5px;
+
+    // Font weight scale
+    out property <int> font-weight-regular: 400;
+    out property <int> font-weight-medium: 500;
+    out property <int> font-weight-semibold: 600;
+    out property <int> font-weight-bold: 700;
+
+    // Button state colors
+    out property <color> accent-hover: ThemeTokens.accent.darker(0.15);
+    out property <color> accent-pressed: ThemeTokens.accent.darker(0.3);
+    out property <color> danger-hover: ThemeTokens.danger.darker(0.15);
+    out property <color> danger-pressed: ThemeTokens.danger.darker(0.3);
 
     // Motion durations (<= 300ms)
     out property <duration> duration-fast: 80ms;

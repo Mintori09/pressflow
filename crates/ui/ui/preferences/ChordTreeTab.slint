@@ -121,7 +121,7 @@ export component ChordTreeTab inherits VerticalLayout {
             y: ThemeTokens.border-width;
             width: parent.width - ThemeTokens.border-width * 2;
             height: ThemeTokens.control-height-md;
-            background: ThemeTokens.bg-secondary.with-alpha(0.6);
+            background: ThemeTokens.bg-secondary-subtle;
 
             HorizontalLayout {
                 padding-left: ThemeTokens.space-sm;
@@ -279,7 +279,7 @@ export component ChordTreeTab inherits VerticalLayout {
                 background: ThemeTokens.bg-primary;
                 border-width: ThemeTokens.border-width;
                 border-color: ThemeTokens.accent-text;
-                opacity: 0.92;
+                opacity: ThemeTokens.opacity-drag;
 
                 preview-row := HorizontalLayout {
                     x: ThemeTokens.space-sm;
@@ -311,7 +311,7 @@ export component ChordTreeTab inherits VerticalLayout {
             width: 5px;
             height: Math.max(0px, nodes-flick.height - 4px);
             border-radius: self.width / 2;
-            background: sb-ta.has-hover || sb-ta.pressed ? ThemeTokens.border-subtle.with-alpha(0.35) : transparent;
+            background: sb-ta.has-hover || sb-ta.pressed ? ThemeTokens.bg-scrollbar-hover : transparent;
             animate background { duration: ThemeTokens.duration-normal; }
 
             property <length> track-height: self.height;

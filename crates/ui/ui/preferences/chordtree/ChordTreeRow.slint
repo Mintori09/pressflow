@@ -132,18 +132,18 @@ export component ChordTreeRow inherits Rectangle {
     callback drag-drop(int, length, length);
     callback drag-cancel();
 
-    height: (node.is-group-footer && !root.drag-active) ? 24px : ((node.visible && node.matches-filter && !node.is-group-footer) ? ThemeTokens.row-height : 0px);
+    height: (node.is-group-footer && !root.drag-active) ? ThemeTokens.control-height-md : ((node.visible && node.matches-filter && !node.is-group-footer) ? ThemeTokens.row-height : 0px);
     visible: node.is-group-footer ? !root.drag-active : (node.visible && node.matches-filter);
     clip: true;
     border-radius: ThemeTokens.radius-sm;
-    background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent.with-alpha(0.14) : transparent;
+    background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent-subtle : transparent;
     border-width: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.focus-ring-width : 0px;
     border-color: ThemeTokens.accent-text;
-    opacity: (root.drag-active && idx >= root.drag-src-idx && idx < root.drag-src-end) ? 0.4 : 1.0;
+    opacity: (root.drag-active && idx >= root.drag-src-idx && idx < root.drag-src-end) ? ThemeTokens.opacity-disabled : 1.0;
 
     if node.is-group-footer : HorizontalLayout {
         width: 100%;
-        height: 24px;
+        height: ThemeTokens.control-height-md;
         padding-left: node.indent * 20px;
         spacing: ThemeTokens.space-sm;
         alignment: start;
@@ -207,7 +207,7 @@ export component ChordTreeRow inherits Rectangle {
         height: ThemeTokens.control-height-lg;
         spacing: ThemeTokens.space-2xs;
 
-        // Column 1: Fixed 140px Key Column (Indent + Drag Handle + Keycap)
+        // Column 1: Key Column (Indent + Drag Handle + Keycap)
         Rectangle {
             width: root.col-key-width;
             height: 100%;
@@ -295,7 +295,7 @@ export component ChordTreeRow inherits Rectangle {
                 keycap := Rectangle {
                     property <bool> listening: false;
                     property <bool> manual-editing: false;
-                    width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + 12px);
+                    width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + ThemeTokens.space-md);
                     border-radius: ThemeTokens.radius-sm;
                     background: node.has-duplicate-key ? ThemeTokens.danger-subtle : (listening || manual-editing ? ThemeTokens.accent-subtle : ThemeTokens.keycap-bg);
                     border-width: listening || manual-editing ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -440,7 +440,7 @@ export component ChordTreeRow inherits Rectangle {
             }
         }
 
-        // Column 2: Fixed 116px Type Column (Group expand pill OR Action Type dropdown)
+        // Column 2: Type Column (Group expand pill OR Action Type dropdown)
         if node.is-group : Rectangle {
             width: root.col-type-width;
             border-radius: ThemeTokens.radius-sm;
@@ -497,7 +497,7 @@ export component ChordTreeRow inherits Rectangle {
             selected(val) => { root.set-type(idx, val); }
         }
 
-        // Column 3: Fixed 180px Label Column (uniform for Group and all Actions)
+        // Column 3: Label Column (uniform for Group and all Actions)
         Rectangle {
             width: root.col-label-width;
             border-radius: ThemeTokens.radius-sm;
@@ -718,6 +718,10 @@ export component ChordTreeRow inherits Rectangle {
                     }
                     key-pressed(event) => {
                         if (root.recording-key-idx != idx) {
+                            if (event.text == Key.Return || event.text == Key.Space) {
+                                root.recording-key-idx = idx;
+                                return accept;
+                            }
                             return reject;
                         }
                         if (root.is-modifier-key(event.text)) {

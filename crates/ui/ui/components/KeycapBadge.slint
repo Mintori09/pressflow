@@ -17,10 +17,10 @@ export component KeycapBadge inherits Rectangle {
         background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bevel;
     }
 
-    // Top cap (indents 1px when active)
+    // Top cap (indents to bevel when active)
     Rectangle {
         x: 0px;
-        y: root.active ? 1px : 0px;
+        y: root.active ? ThemeTokens.hud-bevel : 0px;
         width: root.width;
         height: ThemeTokens.hud-keycap-height - ThemeTokens.hud-bevel;
         border-radius: ThemeTokens.radius-sm;

@@ -11,6 +11,7 @@ export component ToggleSwitch inherits Rectangle {
     accessible-checked: root.checked;
 
     fs := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 root.checked = !root.checked;
@@ -39,8 +40,8 @@ export component ToggleSwitch inherits Rectangle {
             y: (parent.height - self.height) / 2;
             border-radius: 9px;
             background: root.checked ? ThemeTokens.accent : ThemeTokens.bg-sunken;
-            border-width: ThemeTokens.border-width;
-            border-color: root.checked ? ThemeTokens.accent : ThemeTokens.border-subtle;
+            border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: fs.has-focus ? ThemeTokens.focus-ring : (root.checked ? ThemeTokens.accent : ThemeTokens.border-subtle);
 
             Rectangle {
                 x: root.checked ? (parent.width - self.width - 3px) : 3px;
@@ -57,7 +58,6 @@ export component ToggleSwitch inherits Rectangle {
     TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            fs.focus();
             root.checked = !root.checked;
             root.toggled(root.checked);
         }

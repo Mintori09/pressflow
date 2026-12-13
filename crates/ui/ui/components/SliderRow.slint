@@ -45,6 +45,7 @@ export component SliderRow inherits HorizontalLayout {
         height: ThemeTokens.control-height-md;
 
         fs := FocusScope {
+            focus-on-click: false;
             enabled: !root.disabled;
             key-pressed(event) => {
                 if (event.text == Key.LeftArrow) {
@@ -89,7 +90,7 @@ export component SliderRow inherits HorizontalLayout {
             height: 12px;
             border-radius: 6px;
             background: ThemeTokens.bg-elevated;
-            border-width: fs.has-focus ? ThemeTokens.focus-ring-width : 1.5px;
+            border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
             border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.accent;
         }
 
@@ -98,7 +99,6 @@ export component SliderRow inherits HorizontalLayout {
             mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                    fs.focus();
                     root.set-from-x(self.mouse-x, parent.width);
                 }
             }
@@ -107,16 +107,13 @@ export component SliderRow inherits HorizontalLayout {
                     root.set-from-x(self.mouse-x, parent.width);
                 }
             }
-            clicked => {
-                fs.focus();
-            }
         }
     }
 
     // 48px value pill
     Rectangle {
         width: 48px;
-        height: 20px;
+        height: ThemeTokens.control-height-sm;
         y: (parent.height - self.height) / 2;
         border-radius: ThemeTokens.radius-sm;
         background: ThemeTokens.bg-secondary;
