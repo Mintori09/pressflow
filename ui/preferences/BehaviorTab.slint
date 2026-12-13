@@ -41,7 +41,7 @@ export component BehaviorTab inherits Flickable {
                 alignment: start;
 
                 HorizontalLayout {
-                    spacing: 12px;
+                    spacing: ThemeTokens.space-md;
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
@@ -80,19 +80,21 @@ export component BehaviorTab inherits Flickable {
                                 font-size: ThemeTokens.font-sm;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
+                                function commit-delay() {
+                                    root.cheatsheet-delay-ms = self.text == "" ? 0 : Math.max(0, Math.round(self.text.to-float()));
+                                    self.text = root.cheatsheet-delay-ms;
+                                }
                                 edited => {
                                     if (self.text != "") {
                                         root.cheatsheet-delay-ms = Math.max(0, Math.round(self.text.to-float()));
                                     }
                                 }
                                 accepted => {
-                                    root.cheatsheet-delay-ms = self.text == "" ? 0 : Math.max(0, Math.round(self.text.to-float()));
-                                    self.text = root.cheatsheet-delay-ms;
+                                    self.commit-delay();
                                 }
                                 changed has-focus => {
                                     if (!self.has-focus) {
-                                        root.cheatsheet-delay-ms = self.text == "" ? 0 : Math.max(0, Math.round(self.text.to-float()));
-                                        self.text = root.cheatsheet-delay-ms;
+                                        self.commit-delay();
                                     }
                                 }
                             }
@@ -113,12 +115,12 @@ export component BehaviorTab inherits Flickable {
                 }
 
                 HorizontalLayout {
-                    spacing: 12px;
+                    spacing: ThemeTokens.space-md;
                     alignment: space-between;
                     VerticalLayout {
                         alignment: center;
                         spacing: ThemeTokens.space-2xs;
-                        opacity: idle-seg.disabled ? 0.45 : 1.0;
+                        opacity: idle-seg.disabled ? ThemeTokens.opacity-disabled : 1.0;
                         Text {
                             text: "Idle indicator";
                             color: ThemeTokens.text-primary;
@@ -150,7 +152,7 @@ export component BehaviorTab inherits Flickable {
                 }
 
                 HorizontalLayout {
-                    spacing: 12px;
+                    spacing: ThemeTokens.space-md;
                     alignment: space-between;
                     Text {
                         text: "Terminal for TUI apps";

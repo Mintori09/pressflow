@@ -56,15 +56,15 @@ export component HudConfirmPanel inherits VerticalLayout {
         }
 
         if root.action-command != "" : Rectangle {
-            height: 28px;
-            border-radius: ThemeTokens.radius-sm;
+            height: ThemeTokens.control-height-md;
+            border-radius: ThemeTokens.corner-radius-small;
             background: ThemeTokens.bg-elevated;
             border-width: ThemeTokens.border-width;
             border-color: ThemeTokens.border-subtle;
 
             Text {
                 x: ThemeTokens.space-sm;
-                width: parent.width - ThemeTokens.space-lg;
+                width: parent.width - ThemeTokens.space-sm * 2;
                 height: 100%;
                 text: root.action-command;
                 color: ThemeTokens.text-secondary;

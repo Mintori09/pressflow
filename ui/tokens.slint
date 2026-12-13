@@ -2,7 +2,8 @@
 export global ThemeTokens {
     in-out property <bool> dark-mode: true;
     in-out property <length> corner-radius: 12px;
-    in-out property <length> border-width: 1px;
+    in-out property <length> hud-border-width: 1px;
+    out property <length> border-width: 1px;
     // Derived from corner-radius so nested HUD elements follow the user setting.
     out property <length> corner-radius-inner: min(corner-radius * 0.67, 16px);
     out property <length> corner-radius-small: min(corner-radius * 0.34, 8px);
@@ -26,7 +27,9 @@ export global ThemeTokens {
     out property <color> accent: dark-mode ? #3584e4 : #2563eb;
     out property <color> accent-fg: #ffffff;
     out property <color> danger: #ef4444;
-    out property <color> success: dark-mode ? #4ade80 : #16a34a;
+    out property <color> accent-subtle: accent.with-alpha(0.18);
+    out property <color> accent-border-subtle: accent.with-alpha(0.4);
+    out property <color> danger-subtle: danger.with-alpha(0.15);
     out property <color> scrim: #000000.with-alpha(0.55);
     out property <color> icon-backdrop: #ffffff;
     out property <color> focus-ring: accent;
@@ -34,8 +37,8 @@ export global ThemeTokens {
 
     // Spacing scale (4px grid, with two sub-grid steps)
     out property <length> space-3xs: 2px;
-    out property <length> space-2xs: 6px;
-    out property <length> space-xs: 4px;
+    out property <length> space-2xs: 4px;
+    out property <length> space-xs: 6px;
     out property <length> space-sm: 8px;
     out property <length> space-md: 12px;
     out property <length> space-lg: 16px;
@@ -46,7 +49,9 @@ export global ThemeTokens {
     out property <length> radius-sm: 4px;
     out property <length> radius-md: 8px;
     out property <length> radius-lg: 12px;
-    out property <length> radius-xl: 16px;
+
+    // Opacity
+    out property <float> opacity-disabled: 0.45;
 
     // Component metrics (heights & icon sizes reused across the UI)
     out property <length> control-height-xs: 16px;
@@ -57,6 +62,7 @@ export global ThemeTokens {
     out property <length> icon-size-sm: 16px;
     out property <length> icon-size-md: 18px;
     out property <length> icon-size-lg: 20px;
+    out property <length> icon-size-xl: 24px;
     out property <length> divider-width: 1px;
 
     // Font size scale

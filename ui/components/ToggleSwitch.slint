@@ -5,7 +5,7 @@ export component ToggleSwitch inherits Rectangle {
     in property <string> label: "";
     callback toggled(bool);
 
-    height: 28px;
+    height: ThemeTokens.control-height-md;
     accessible-role: switch;
     accessible-label: root.label;
     accessible-checked: root.checked;

@@ -3,23 +3,25 @@ import { ThemeTokens } from "../tokens.slint";
 export component ActionButton inherits Rectangle {
     in property <string> label;
     in property <string> variant: "secondary"; // "secondary" | "primary" | "danger"
-    in property <string> size: "md"; // "sm" | "md"
     in property <bool> disabled: false;
-    in property <length> btn-width: size == "sm" ? 64px : 80px;
-    in property <length> btn-height: size == "sm" ? 24px : 28px;
+    in property <length> btn-width: 80px;
+    in property <length> btn-height: ThemeTokens.control-height-md;
     in property <string> accessible-name: label;
     callback clicked();
+
+    property <bool> is-solid: root.variant == "primary" || root.variant == "danger";
+    property <color> base-bg: root.variant == "primary" ? ThemeTokens.accent
+        : (root.variant == "danger" ? ThemeTokens.danger : ThemeTokens.bg-secondary);
 
     width: root.btn-width;
     height: root.btn-height;
     border-radius: ThemeTokens.radius-sm;
-    opacity: root.disabled ? 0.5 : 1.0;
-    background: root.variant == "primary"
-        ? (ta.pressed && !root.disabled ? ThemeTokens.accent.darker(0.3) : ta.has-hover && !root.disabled ? ThemeTokens.accent.darker(0.15) : ThemeTokens.accent)
-        : root.variant == "danger"
-            ? (ta.pressed && !root.disabled ? ThemeTokens.danger.darker(0.3) : ta.has-hover && !root.disabled ? ThemeTokens.danger.darker(0.15) : ThemeTokens.danger)
-            : (ta.pressed && !root.disabled ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover && !root.disabled ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary);
-    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : (root.variant == "primary" || root.variant == "danger" ? 0px : ThemeTokens.border-width);
+    opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
+    background: root.disabled ? base-bg
+        : root.is-solid
+            ? (ta.pressed ? base-bg.darker(0.3) : ta.has-hover ? base-bg.darker(0.15) : base-bg)
+            : (ta.pressed ? ThemeTokens.border-subtle.darker(0.2) : ta.has-hover ? ThemeTokens.border-subtle : base-bg);
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : (root.is-solid ? 0px : ThemeTokens.border-width);
     border-color: fs.has-focus ? ThemeTokens.focus-ring : (ta.pressed && root.variant == "secondary" ? ThemeTokens.text-secondary : ThemeTokens.border-subtle);
     animate background { duration: ThemeTokens.duration-fast; }
     animate border-color { duration: ThemeTokens.duration-fast; }
@@ -44,7 +46,7 @@ export component ActionButton inherits Rectangle {
         height: 100%;
         y: ta.pressed && !root.disabled ? 1px : 0px;
         text: root.label;
-        color: root.variant == "primary" || root.variant == "danger" ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+        color: root.is-solid ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
         font-size: ThemeTokens.font-sm;
         font-weight: root.variant == "primary" ? 700 : 600;
         horizontal-alignment: center;

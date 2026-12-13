@@ -7,7 +7,7 @@ export component CustomDropdown inherits Rectangle {
     in property <string> accessible-name: current-value;
     callback selected(string);
 
-    height: 30px;
+    height: ThemeTokens.control-height-lg;
     border-radius: ThemeTokens.radius-sm;
     background: ta.has-hover ? ThemeTokens.border-subtle : ThemeTokens.bg-secondary;
     border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -62,7 +62,7 @@ export component CustomDropdown inherits Rectangle {
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
         width: root.width;
-        height: min(root.options.length * 28px + ThemeTokens.space-xs * 2, 260px);
+        height: min(root.options.length * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs) + ThemeTokens.space-xs * 2, 260px);
 
         Rectangle {
             width: 100%;
@@ -79,16 +79,16 @@ export component CustomDropdown inherits Rectangle {
 
                 VerticalLayout {
                     padding: ThemeTokens.space-xs;
-                    spacing: 2px;
+                    spacing: ThemeTokens.space-3xs;
 
                     for opt in root.options : Rectangle {
-                        height: 26px;
+                        height: ThemeTokens.control-height-sm;
                         border-radius: ThemeTokens.radius-sm;
                         background: opt-ta.has-hover ? ThemeTokens.accent : (opt == root.current-value ? ThemeTokens.bg-secondary : transparent);
 
                         Text {
                             x: ThemeTokens.space-sm;
-                            width: parent.width - ThemeTokens.space-lg;
+                            width: parent.width - ThemeTokens.space-sm * 2;
                             text: opt;
                             color: opt-ta.has-hover ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
                             font-size: ThemeTokens.font-sm;

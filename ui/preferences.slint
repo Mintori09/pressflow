@@ -48,6 +48,20 @@ export component PreferencesWindow inherits Window {
 
     in-out property <bool> has-unsaved-changes: false;
 
+    in property <bool> config-invalid: false;
+    in property <string> config-error-summary: "";
+    in property <string> config-error-location: "";
+    in property <string> config-path: "";
+    in property <[string]> validation-warnings: [];
+    in-out property <bool> conflict-modal-open: false;
+
+    callback open-config-file();
+    callback reload-config();
+    callback backup-and-reset-config();
+    callback conflict-overwrite();
+    callback conflict-reload();
+    callback conflict-cancel();
+
     callback save-and-apply();
     callback reset-config();
     callback edit-toml();
@@ -93,11 +107,11 @@ export component PreferencesWindow inherits Window {
     callback export-node(int);
 
     changed corner-radius => { ThemeTokens.corner-radius = root.corner-radius * 1px; }
-    changed border-width => { ThemeTokens.border-width = root.border-width * 1px; }
+    changed border-width => { ThemeTokens.hud-border-width = root.border-width * 1px; }
     changed window-opacity => { ThemeTokens.background-opacity = root.window-opacity / 100.0; }
     init => {
         ThemeTokens.corner-radius = root.corner-radius * 1px;
-        ThemeTokens.border-width = root.border-width * 1px;
+        ThemeTokens.hud-border-width = root.border-width * 1px;
         ThemeTokens.background-opacity = root.window-opacity / 100.0;
     }
 

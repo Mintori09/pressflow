@@ -4,15 +4,15 @@ export component KeycapBadge inherits Rectangle {
     in property <string> key-char: "";
     in property <bool> active: false;
 
-    width: Math.max(28px, keycap-label.preferred-width + 12px);
-    height: 28px;
+    width: Math.max(ThemeTokens.control-height-md, keycap-label.preferred-width + ThemeTokens.space-md);
+    height: ThemeTokens.control-height-md;
 
     // Tactile bevel base
     Rectangle {
         x: 0px;
         y: 2px;
         width: root.width;
-        height: 26px;
+        height: ThemeTokens.control-height-sm;
         border-radius: ThemeTokens.radius-sm;
         background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bevel;
     }
@@ -25,7 +25,7 @@ export component KeycapBadge inherits Rectangle {
         height: 25px;
         border-radius: ThemeTokens.radius-sm;
         background: root.active ? ThemeTokens.accent : ThemeTokens.keycap-bg;
-        border-width: 1px;
+        border-width: ThemeTokens.border-width;
         border-color: root.active ? ThemeTokens.accent : ThemeTokens.border-subtle;
 
         keycap-label := Text {

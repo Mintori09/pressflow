@@ -1,13 +1,93 @@
 // A single editable chord tree row (key, type, label, target, overflow menu).
 import { ThemeTokens } from "../../tokens.slint";
-import { ActionButton } from "../../components/ActionButton.slint";
 import { CustomDropdown } from "../../components/CustomDropdown.slint";
 import { AppPicker, DesktopAppItem } from "../../components/AppPicker.slint";
 import { SegmentedControl } from "../../components/SegmentedControl.slint";
 import { RowOverflowMenu } from "../../components/RowOverflowMenu.slint";
 import { TreeNodeItem } from "TreeNodeItem.slint";
 
+component TerminalToggle inherits Rectangle {
+    in property <bool> active: false;
+    callback clicked();
+
+    width: 56px;
+    height: ThemeTokens.control-height-md;
+    border-radius: ThemeTokens.radius-sm;
+    background: root.active ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
+    border-width: ThemeTokens.border-width;
+    border-color: root.active ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
+    accessible-role: button;
+    accessible-label: root.active ? "Disable terminal launch" : "Enable terminal launch";
+
+    Text {
+        text: "Term";
+        color: root.active ? ThemeTokens.accent : ThemeTokens.text-secondary;
+        font-size: ThemeTokens.font-sm;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component FlagChip inherits Rectangle {
+    in property <string> label;
+    in property <string> accessible-name;
+    callback clicked();
+
+    height: ThemeTokens.control-height-md;
+    border-radius: ThemeTokens.radius-sm;
+    background: ThemeTokens.accent.with-alpha(0.18);
+    border-width: ThemeTokens.border-width;
+    border-color: ThemeTokens.accent.with-alpha(0.4);
+    accessible-role: button;
+    accessible-label: root.accessible-name;
+
+    HorizontalLayout {
+        padding-left: ThemeTokens.space-sm;
+        padding-right: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        Text {
+            text: root.label;
+            color: ThemeTokens.accent;
+            font-size: ThemeTokens.font-sm;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "×";
+            color: ThemeTokens.accent;
+            font-size: ThemeTokens.font-sm;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 export component ChordTreeRow inherits Rectangle {
+    in property <length> col-key-width: 140px;
+    in property <length> col-type-width: 116px;
+    in property <length> col-label-width: 180px;
+    pure function is-modifier-key(k: string) -> bool {
+        return k == Key.Control || k == Key.ControlR || k == Key.Shift || k == Key.ShiftR
+            || k == Key.Alt || k == Key.AltGr || k == Key.Meta || k == Key.MetaR
+            || k == Key.CapsLock || k == "";
+    }
+
+    function update-drag-pointer(abs-x: length, abs-y: length, mx: length, my: length) {
+        root.drag-pointer-x = abs-x + mx - root.layout-origin-x;
+        root.drag-pointer-y = abs-y + my - root.layout-origin-y;
+    }
     in property <TreeNodeItem> node;
     in property <int> idx: 0;
     in property <[DesktopAppItem]> desktop-apps: [];
@@ -64,7 +144,7 @@ export component ChordTreeRow inherits Rectangle {
 
         // Column 1: Fixed 140px Key Column (Indent + Drag Handle + Keycap)
         Rectangle {
-            width: 140px;
+            width: root.col-key-width;
             height: 100%;
             clip: true;
 
@@ -124,13 +204,11 @@ export component ChordTreeRow inherits Rectangle {
                                 root.drag-active = true;
                                 root.drag-preview-key = (node.key == " " || node.key == "<Space>") ? "␣" : node.key;
                                 root.drag-preview-label = node.label;
-                                root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
-                                root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
                                 root.drag-move(idx, root.drag-pointer-x, root.drag-pointer-y);
                             } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) {
                                 if (root.drag-active) {
-                                    root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
-                                    root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                    root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
                                     root.drag-active = false;
                                     root.drag-drop(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
                                 }
@@ -141,8 +219,7 @@ export component ChordTreeRow inherits Rectangle {
                         }
                         moved => {
                             if (root.drag-active) {
-                                root.drag-pointer-x = self.absolute-position.x + self.mouse-x - root.layout-origin-x;
-                                root.drag-pointer-y = self.absolute-position.y + self.mouse-y - root.layout-origin-y;
+                                root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
                                 root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
                             }
                         }
@@ -225,7 +302,7 @@ export component ChordTreeRow inherits Rectangle {
                         }
                         key-pressed(event) => {
                             if (keycap.listening) {
-                                if (event.text == Key.Control || event.text == Key.ControlR || event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR || event.text == Key.CapsLock || event.text == "") {
+                                if (root.is-modifier-key(event.text)) {
                                     return accept;
                                 }
                                 if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
@@ -296,7 +373,7 @@ export component ChordTreeRow inherits Rectangle {
 
         // Column 2: Fixed 116px Type Column (Group expand pill OR Action Type dropdown)
         if node.is-group : Rectangle {
-            width: 116px;
+            width: root.col-type-width;
             border-radius: ThemeTokens.radius-sm;
             background: chev-ta.has-hover ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.accent.with-alpha(0.10);
             border-width: chev-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -345,7 +422,7 @@ export component ChordTreeRow inherits Rectangle {
         }
 
         if !node.is-group : CustomDropdown {
-            width: 116px;
+            width: root.col-type-width;
             options: root.action-type-options;
             current-value: node.action-type;
             selected(val) => { root.set-type(idx, val); }
@@ -353,7 +430,7 @@ export component ChordTreeRow inherits Rectangle {
 
         // Column 3: Fixed 180px Label Column (uniform for Group and all Actions)
         Rectangle {
-            width: 180px;
+            width: root.col-label-width;
             border-radius: ThemeTokens.radius-sm;
             background: ThemeTokens.bg-primary;
             border-width: label-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
@@ -365,7 +442,7 @@ export component ChordTreeRow inherits Rectangle {
                 font-size: ThemeTokens.font-sm;
                 vertical-alignment: center;
                 x: ThemeTokens.space-sm;
-                width: parent.width - ThemeTokens.space-lg;
+                width: parent.width - ThemeTokens.space-sm * 2;
             }
 
             label-input := TextInput {
@@ -377,7 +454,7 @@ export component ChordTreeRow inherits Rectangle {
                 vertical-alignment: center;
                 single-line: true;
                 x: ThemeTokens.space-sm;
-                width: parent.width - ThemeTokens.space-lg;
+                width: parent.width - ThemeTokens.space-sm * 2;
                 edited => {
                     if (node.is-group) {
                         root.update-command(idx, self.text);
@@ -393,7 +470,7 @@ export component ChordTreeRow inherits Rectangle {
             horizontal-stretch: 1;
             Text {
                 x: ThemeTokens.space-sm;
-                width: parent.width - ThemeTokens.space-lg;
+                width: parent.width - ThemeTokens.space-sm * 2;
                 height: 100%;
                 text: "Group";
                 color: ThemeTokens.text-secondary;
@@ -415,34 +492,14 @@ export component ChordTreeRow inherits Rectangle {
                 selected(name, exec, ico, is-term) => { root.select-app(idx, name, exec, ico, is-term); }
             }
 
-            Rectangle {
-                width: 56px;
-                height: ThemeTokens.control-height-md;
-                border-radius: ThemeTokens.radius-sm;
-                background: node.is-terminal ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
-                border-width: ThemeTokens.border-width;
-                border-color: node.is-terminal ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
-                accessible-role: button;
-                accessible-label: node.is-terminal ? "Disable terminal launch" : "Enable terminal launch";
-
-                Text {
-                    text: "Term";
-                    color: node.is-terminal ? ThemeTokens.accent : ThemeTokens.text-secondary;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.toggle-terminal(idx); }
-                }
+            TerminalToggle {
+                active: node.is-terminal;
+                clicked => { root.toggle-terminal(idx); }
             }
 
             SegmentedControl {
                 width: 88px;
-                item-height: 20px;
+                item-height: 18px;
                 options: ["New", "Focus"];
                 active-index: node.focus-app ? 1 : 0;
                 selected(sel) => {
@@ -536,7 +593,7 @@ export component ChordTreeRow inherits Rectangle {
                     font-size: ThemeTokens.font-sm;
                     vertical-alignment: center;
                     x: ThemeTokens.space-sm;
-                    width: parent.width - ThemeTokens.space-lg;
+                    width: parent.width - ThemeTokens.space-sm * 2;
                 }
 
                 cmd-input := TextInput {
@@ -547,7 +604,7 @@ export component ChordTreeRow inherits Rectangle {
                     vertical-alignment: center;
                     single-line: true;
                     x: ThemeTokens.space-sm;
-                    width: parent.width - ThemeTokens.space-lg;
+                    width: parent.width - ThemeTokens.space-sm * 2;
                     edited => {
                         if (node.action-type == "Command" && (self.text.starts-with("http://") || self.text.starts-with("https://"))) {
                             root.set-type(idx, "URL");
@@ -557,29 +614,9 @@ export component ChordTreeRow inherits Rectangle {
                 }
             }
 
-            if node.action-type == "Command" : Rectangle {
-                width: 56px;
-                height: ThemeTokens.control-height-md;
-                border-radius: ThemeTokens.radius-sm;
-                background: node.is-terminal ? ThemeTokens.accent.with-alpha(0.18) : ThemeTokens.bg-primary;
-                border-width: ThemeTokens.border-width;
-                border-color: node.is-terminal ? ThemeTokens.accent.with-alpha(0.4) : ThemeTokens.border-subtle;
-                accessible-role: button;
-                accessible-label: node.is-terminal ? "Disable terminal launch" : "Enable terminal launch";
-
-                Text {
-                    text: "Term";
-                    color: node.is-terminal ? ThemeTokens.accent : ThemeTokens.text-secondary;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.toggle-terminal(idx); }
-                }
+            if node.action-type == "Command" : TerminalToggle {
+                active: node.is-terminal;
+                clicked => { root.toggle-terminal(idx); }
             }
 
             if node.action-type == "Key" : Rectangle {
@@ -596,7 +633,7 @@ export component ChordTreeRow inherits Rectangle {
                         if (root.recording-key-idx != idx) {
                             return reject;
                         }
-                        if (event.text == Key.Control || event.text == Key.ControlR || event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR || event.text == Key.CapsLock || event.text == "") {
+                        if (root.is-modifier-key(event.text)) {
                             return accept;
                         }
                         if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
@@ -655,118 +692,22 @@ export component ChordTreeRow inherits Rectangle {
 
         }
 
-        if node.ask : Rectangle {
-            height: ThemeTokens.control-height-md;
-            border-radius: ThemeTokens.radius-sm;
-            background: ThemeTokens.accent.with-alpha(0.18);
-            border-width: ThemeTokens.border-width;
-            border-color: ThemeTokens.accent.with-alpha(0.4);
-            accessible-role: button;
-            accessible-label: "Remove ask confirmation";
-
-            HorizontalLayout {
-                padding-left: ThemeTokens.space-sm;
-                padding-right: ThemeTokens.space-sm;
-                spacing: ThemeTokens.space-xs;
-
-                Text {
-                    text: "Ask";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: "×";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-            }
-
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.toggle-ask(idx);
-                }
-            }
+        if node.ask : FlagChip {
+            label: "Ask";
+            accessible-name: "Remove ask confirmation";
+            clicked => { root.toggle-ask(idx); }
         }
 
-        if node.input : Rectangle {
-            height: ThemeTokens.control-height-md;
-            border-radius: ThemeTokens.radius-sm;
-            background: ThemeTokens.accent.with-alpha(0.18);
-            border-width: ThemeTokens.border-width;
-            border-color: ThemeTokens.accent.with-alpha(0.4);
-            accessible-role: button;
-            accessible-label: "Remove input prompt";
-
-            HorizontalLayout {
-                padding-left: ThemeTokens.space-sm;
-                padding-right: ThemeTokens.space-sm;
-                spacing: ThemeTokens.space-xs;
-
-                Text {
-                    text: "Input";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: "×";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-            }
-
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.toggle-input(idx);
-                }
-            }
+        if node.input : FlagChip {
+            label: "Input";
+            accessible-name: "Remove input prompt";
+            clicked => { root.toggle-input(idx); }
         }
 
-        if node.repeat-mode : Rectangle {
-            height: ThemeTokens.control-height-md;
-            border-radius: ThemeTokens.radius-sm;
-            background: ThemeTokens.accent.with-alpha(0.18);
-            border-width: ThemeTokens.border-width;
-            border-color: ThemeTokens.accent.with-alpha(0.4);
-            accessible-role: button;
-            accessible-label: "Remove repeat mode";
-
-            HorizontalLayout {
-                padding-left: ThemeTokens.space-sm;
-                padding-right: ThemeTokens.space-sm;
-                spacing: ThemeTokens.space-xs;
-
-                Text {
-                    text: "Repeat";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: "×";
-                    color: ThemeTokens.accent;
-                    font-size: ThemeTokens.font-sm;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-            }
-
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.toggle-repeat-mode(idx);
-                }
-            }
+        if node.repeat-mode : FlagChip {
+            label: "Repeat";
+            accessible-name: "Remove repeat mode";
+            clicked => { root.toggle-repeat-mode(idx); }
         }
 
         // Column 5: Fixed 28px Row overflow menu

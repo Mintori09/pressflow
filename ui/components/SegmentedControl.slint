@@ -3,15 +3,15 @@ import { ThemeTokens } from "../tokens.slint";
 export component SegmentedControl inherits Rectangle {
     in property <[string]> options;
     in-out property <int> active-index: 0;
-    in property <length> item-height: 28px;
+    in property <length> item-height: ThemeTokens.control-height-md;
     in property <bool> disabled: false;
     callback selected(int);
 
-    opacity: root.disabled ? 0.45 : 1.0;
+    opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
     height: root.item-height + ThemeTokens.space-xs * 2;
     background: ThemeTokens.bg-elevated;
     border-radius: ThemeTokens.radius-md;
-    border-width: ThemeTokens.border-width;
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
     border-color: fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
 
     fs := FocusScope {
