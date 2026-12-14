@@ -4,8 +4,10 @@ import { ThemeTokens } from "../tokens.slint";
 export component CustomDropdown inherits Rectangle {
     in property <[string]> options: [];
     in property <string> current-value: "";
+    in property <int> current-index: 0;
     in property <string> accessible-name: current-value;
     callback selected(string);
+    property <int> highlighted-idx: 0;
 
     height: ThemeTokens.control-height-lg;
     border-radius: ThemeTokens.radius-sm;
@@ -21,6 +23,7 @@ export component CustomDropdown inherits Rectangle {
         focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                root.highlighted-idx = root.options.length > 0 ? max(0, min(root.options.length - 1, root.current-index)) : 0;
                 popup.show();
                 return accept;
             }
@@ -37,7 +40,7 @@ export component CustomDropdown inherits Rectangle {
             text: root.current-value;
             color: ThemeTokens.text-primary;
             font-size: ThemeTokens.font-sm;
-            font-weight: 600;
+            font-weight: ThemeTokens.font-weight-semibold;
             vertical-alignment: center;
             horizontal-stretch: 1;
             min-width: 0px;
@@ -54,6 +57,7 @@ export component CustomDropdown inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
+            root.highlighted-idx = root.options.length > 0 ? max(0, min(root.options.length - 1, root.current-index)) : 0;
             popup.show();
         }
     }
@@ -66,15 +70,51 @@ export component CustomDropdown inherits Rectangle {
         height: min(max(root.options.length, 1) * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs) + ThemeTokens.space-xs * 2, 260px);
 
         Rectangle {
-            width: 100%;
-            height: 100%;
             border-radius: ThemeTokens.radius-md;
             background: ThemeTokens.bg-primary;
             border-width: ThemeTokens.border-width;
             border-color: ThemeTokens.border-subtle;
             clip: true;
 
-            ScrollView {
+            popup-fs := FocusScope {
+                init => { self.focus(); }
+                function ensure-highlighted-visible() {
+                    if (ThemeTokens.space-xs + root.highlighted-idx * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs) < -sv.content-y) {
+                        sv.content-y = -(ThemeTokens.space-xs + root.highlighted-idx * (ThemeTokens.control-height-sm + ThemeTokens.space-3xs));
+                    } else if (ThemeTokens.space-xs + (root.highlighted-idx + 1) * ThemeTokens.control-height-sm + root.highlighted-idx * ThemeTokens.space-3xs > -sv.content-y + sv.visible-height) {
+                        sv.content-y = -(ThemeTokens.space-xs + (root.highlighted-idx + 1) * ThemeTokens.control-height-sm + root.highlighted-idx * ThemeTokens.space-3xs - sv.visible-height);
+                    }
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.DownArrow) {
+                        if (root.options.length > 0) {
+                            root.highlighted-idx = min(root.options.length - 1, root.highlighted-idx + 1);
+                            ensure-highlighted-visible();
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.UpArrow) {
+                        if (root.options.length > 0) {
+                            root.highlighted-idx = max(0, root.highlighted-idx - 1);
+                            ensure-highlighted-visible();
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.Return) {
+                        if (root.highlighted-idx >= 0 && root.highlighted-idx < root.options.length) {
+                            root.selected(root.options[root.highlighted-idx]);
+                            popup.close();
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.Escape) {
+                        popup.close();
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                sv := ScrollView {
                 width: 100%;
                 height: 100%;
 
@@ -91,18 +131,18 @@ export component CustomDropdown inherits Rectangle {
                         vertical-alignment: center;
                     }
 
-                    for opt in root.options : Rectangle {
+                    for opt[idx] in root.options : Rectangle {
                         height: ThemeTokens.control-height-sm;
                         border-radius: ThemeTokens.radius-sm;
-                        background: opt-ta.has-hover ? ThemeTokens.accent : (opt == root.current-value ? ThemeTokens.bg-secondary : transparent);
+                        background: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent : (opt == root.current-value ? ThemeTokens.bg-secondary : transparent);
 
                         Text {
                             x: ThemeTokens.space-sm;
                             width: parent.width - ThemeTokens.space-sm * 2;
                             text: opt;
-                            color: opt-ta.has-hover ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                            color: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
                             font-size: ThemeTokens.font-sm;
-                            font-weight: opt == root.current-value ? 700 : 400;
+                            font-weight: opt == root.current-value ? ThemeTokens.font-weight-bold : ThemeTokens.font-weight-regular;
                             vertical-alignment: center;
                             overflow: elide;
                         }
@@ -116,6 +156,7 @@ export component CustomDropdown inherits Rectangle {
                         }
                     }
                 }
+            }
             }
         }
     }

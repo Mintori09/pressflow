@@ -14,12 +14,16 @@ export component SliderRow inherits HorizontalLayout {
     property <float> step: root.snap-step > 0.0 ? root.snap-step : max(1.0, (root.maximum - root.minimum) / 20.0);
     property <float> ratio: clamp((root.value - root.minimum) / max(0.0001, root.maximum - root.minimum), 0.0, 1.0);
 
-    function set-from-x(mx: length, w: length) {
-        let raw = root.minimum + clamp(mx / max(1px, w), 0.0, 1.0) * (root.maximum - root.minimum);
+    function set-snapped(raw: float) {
         root.value = root.snap-step > 0.0
             ? clamp(root.minimum + Math.round((raw - root.minimum) / root.snap-step) * root.snap-step, root.minimum, root.maximum)
-            : raw;
+            : clamp(raw, root.minimum, root.maximum);
         root.changed(root.value);
+    }
+
+    function set-from-x(mx: length, w: length) {
+        let raw = root.minimum + clamp(mx / max(1px, w), 0.0, 1.0) * (root.maximum - root.minimum);
+        root.set-snapped(raw);
     }
 
     opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
@@ -36,7 +40,7 @@ export component SliderRow inherits HorizontalLayout {
         min-width: root.label-width;
         color: ThemeTokens.text-primary;
         font-size: ThemeTokens.font-sm;
-        font-weight: 500;
+        font-weight: ThemeTokens.font-weight-medium;
         vertical-alignment: center;
     }
 
@@ -49,13 +53,11 @@ export component SliderRow inherits HorizontalLayout {
             enabled: !root.disabled;
             key-pressed(event) => {
                 if (event.text == Key.LeftArrow) {
-                    root.value = max(root.minimum, root.value - root.step);
-                    root.changed(root.value);
+                    root.set-snapped(root.value - root.step);
                     return accept;
                 }
                 if (event.text == Key.RightArrow) {
-                    root.value = min(root.maximum, root.value + root.step);
-                    root.changed(root.value);
+                    root.set-snapped(root.value + root.step);
                     return accept;
                 }
                 return reject;
@@ -95,15 +97,19 @@ export component SliderRow inherits HorizontalLayout {
         }
 
         TouchArea {
+            property <bool> dragging: false;
             enabled: !root.disabled;
             mouse-cursor: root.disabled ? MouseCursor.default : MouseCursor.pointer;
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    self.dragging = true;
                     root.set-from-x(self.mouse-x, parent.width);
+                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                    self.dragging = false;
                 }
             }
             moved => {
-                if (self.pressed) {
+                if (self.dragging) {
                     root.set-from-x(self.mouse-x, parent.width);
                 }
             }
@@ -126,7 +132,7 @@ export component SliderRow inherits HorizontalLayout {
                 : Math.round(root.value)) + root.unit;
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-xs;
-            font-weight: 600;
+            font-weight: ThemeTokens.font-weight-semibold;
             horizontal-alignment: center;
             vertical-alignment: center;
         }

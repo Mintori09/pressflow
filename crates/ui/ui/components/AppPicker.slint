@@ -17,6 +17,7 @@ export component AppPicker inherits Rectangle {
     in property <string> accessible-name: current-value != "" ? current-value : "Select application";
     callback selected(string, string, image, bool);
     callback search-changed(string);
+    property <int> highlighted-idx: 0;
 
     height: ThemeTokens.control-height-lg;
     border-radius: ThemeTokens.radius-sm;
@@ -32,6 +33,7 @@ export component AppPicker inherits Rectangle {
         focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow) {
+                root.highlighted-idx = 0;
                 root.search-query = "";
                 root.search-changed("");
                 popup.show();
@@ -75,6 +77,7 @@ export component AppPicker inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
+            root.highlighted-idx = 0;
             root.search-query = "";
             root.search-changed("");
             popup.show();
@@ -85,7 +88,7 @@ export component AppPicker inherits Rectangle {
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
         width: root.width;
-        height: min(max(root.apps.length, 1) * ThemeTokens.control-height-lg + ThemeTokens.control-height-md + ThemeTokens.space-xs * 3, 220px);
+        height: min(max(root.apps.length, 1) * (ThemeTokens.control-height-md + ThemeTokens.space-3xs) + ThemeTokens.control-height-md + ThemeTokens.space-xs * 3, 220px);
         close-policy: PopupClosePolicy.close-on-click-outside;
 
         Rectangle {
@@ -94,22 +97,74 @@ export component AppPicker inherits Rectangle {
             border-width: ThemeTokens.border-width;
             border-color: ThemeTokens.border-subtle;
 
-            VerticalLayout {
+            popup-fs := FocusScope {
+                init => { search-field.focus-input(); }
+                function ensure-highlighted-visible() {
+                    if (root.highlighted-idx * (ThemeTokens.control-height-md + ThemeTokens.space-3xs) < -sv.content-y) {
+                        sv.content-y = -(root.highlighted-idx * (ThemeTokens.control-height-md + ThemeTokens.space-3xs));
+                    } else if ((root.highlighted-idx + 1) * ThemeTokens.control-height-md + root.highlighted-idx * ThemeTokens.space-3xs > -sv.content-y + sv.visible-height) {
+                        sv.content-y = -((root.highlighted-idx + 1) * ThemeTokens.control-height-md + root.highlighted-idx * ThemeTokens.space-3xs - sv.visible-height);
+                    }
+                }
+                function select-highlighted() {
+                    if (root.highlighted-idx >= 0 && root.highlighted-idx < root.apps.length) {
+                        let app = root.apps[root.highlighted-idx];
+                        root.selected(app.name, app.exec, app.icon, app.is-terminal);
+                        popup.close();
+                    }
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.DownArrow) {
+                        if (root.apps.length > 0) {
+                            root.highlighted-idx = min(root.apps.length - 1, root.highlighted-idx + 1);
+                            ensure-highlighted-visible();
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.UpArrow) {
+                        if (root.apps.length > 0) {
+                            root.highlighted-idx = max(0, root.highlighted-idx - 1);
+                            ensure-highlighted-visible();
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.Return) {
+                        select-highlighted();
+                        return accept;
+                    }
+                    if (event.text == Key.Escape) {
+                        popup.close();
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                VerticalLayout {
                 padding: ThemeTokens.space-xs;
                 spacing: ThemeTokens.space-xs;
 
                 // Search box
-                TextField {
+                search-field := TextField {
                     height: ThemeTokens.control-height-md;
                     bg: ThemeTokens.bg-secondary;
                     text <=> root.search-query;
                     placeholder: "Search applications...";
                     accessible-name: "Search applications";
-                    edited(val) => { root.search-changed(val); }
+                    edited(val) => {
+                        root.highlighted-idx = 0;
+                        sv.content-y = 0px;
+                        root.search-changed(val);
+                    }
+                    accepted => {
+                        popup-fs.select-highlighted();
+                    }
+                    escape-pressed => {
+                        popup.close();
+                    }
                 }
 
                 // Scrollable app list with icons
-                ScrollView {
+                sv := ScrollView {
                     vertical-stretch: 1;
 
                     VerticalLayout {
@@ -124,10 +179,10 @@ export component AppPicker inherits Rectangle {
                             vertical-alignment: center;
                         }
 
-                        for app in root.apps : Rectangle {
+                        for app[idx] in root.apps : Rectangle {
                             height: ThemeTokens.control-height-md;
                             border-radius: ThemeTokens.radius-sm;
-                            background: app-ta.has-hover ? ThemeTokens.accent : transparent;
+                            background: (app-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent : transparent;
 
                             HorizontalLayout {
                                 padding-left: ThemeTokens.space-xs;
@@ -146,7 +201,7 @@ export component AppPicker inherits Rectangle {
 
                                 Text {
                                     text: app.name;
-                                    color: app-ta.has-hover ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                                    color: (app-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
                                     font-size: ThemeTokens.font-sm;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -164,6 +219,7 @@ export component AppPicker inherits Rectangle {
                         }
                     }
                 }
+            }
             }
         }
     }

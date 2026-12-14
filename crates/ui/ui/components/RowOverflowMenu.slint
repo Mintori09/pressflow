@@ -26,7 +26,7 @@ component MenuRowItem inherits Rectangle {
             ? ThemeTokens.danger
             : (ta.has-hover && !root.disabled ? ThemeTokens.accent-fg : ThemeTokens.text-primary);
         font-size: ThemeTokens.font-sm;
-        font-weight: root.danger ? 600 : 400;
+        font-weight: root.danger ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-regular;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -80,7 +80,7 @@ export component RowOverflowMenu inherits Rectangle {
         text: "⋯";
         color: ThemeTokens.text-primary;
         font-size: ThemeTokens.font-md;
-        font-weight: 700;
+        font-weight: ThemeTokens.font-weight-bold;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -98,15 +98,25 @@ export component RowOverflowMenu inherits Rectangle {
         width: 196px;
         close-policy: PopupClosePolicy.close-on-click-outside;
 
-        Rectangle {
-            border-radius: ThemeTokens.radius-md;
-            background: ThemeTokens.bg-primary;
-            border-width: ThemeTokens.border-width;
-            border-color: ThemeTokens.border-subtle;
+        menu-fs := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    menu.close();
+                    return accept;
+                }
+                return reject;
+            }
 
-            VerticalLayout {
-                padding: ThemeTokens.space-xs;
-                spacing: ThemeTokens.space-3xs;
+            Rectangle {
+                border-radius: ThemeTokens.radius-md;
+                background: ThemeTokens.bg-primary;
+                border-width: ThemeTokens.border-width;
+                border-color: ThemeTokens.border-subtle;
+
+                VerticalLayout {
+                    padding: ThemeTokens.space-xs;
+                    spacing: ThemeTokens.space-3xs;
 
                 if root.is-group : MenuRowItem {
                     label: "Add child action";
@@ -153,6 +163,7 @@ export component RowOverflowMenu inherits Rectangle {
                     clicked => { root.delete-node(); menu.close(); }
                 }
             }
+        }
         }
     }
 }

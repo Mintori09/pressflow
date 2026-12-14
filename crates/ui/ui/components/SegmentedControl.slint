@@ -53,7 +53,7 @@ export component SegmentedControl inherits Rectangle {
                 text: opt;
                 color: root.active-index == idx ? ThemeTokens.text-primary : ThemeTokens.text-secondary;
                 font-size: ThemeTokens.font-sm;
-                font-weight: root.active-index == idx ? 600 : 400;
+                font-weight: root.active-index == idx ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-regular;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
