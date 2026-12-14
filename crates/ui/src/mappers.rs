@@ -68,9 +68,7 @@ pub fn load_slint_image(path: Option<&str>) -> slint::Image {
             Err(err) => {
                 #[cfg(debug_assertions)]
                 eprintln!("[ui] failed to load icon '{raw}': {err}");
-                let fallback = slint::Image::default();
-                cache.borrow_mut().insert(raw.to_string(), fallback.clone());
-                fallback
+                slint::Image::default()
             }
         }
     })
@@ -185,14 +183,11 @@ mod tests {
 
     #[test]
     fn clear_image_cache_empties_cached_entries() {
-        let _ = load_slint_image(Some("/nonexistent/clear-cache-test.svg"));
         IMAGE_CACHE.with(|cache| {
-            assert!(
-                cache
-                    .borrow()
-                    .map
-                    .contains_key("/nonexistent/clear-cache-test.svg")
-            );
+            cache
+                .borrow_mut()
+                .insert("clear-cache-test".to_string(), slint::Image::default());
+            assert!(cache.borrow().map.contains_key("clear-cache-test"));
         });
         clear_image_cache();
         IMAGE_CACHE.with(|cache| {
