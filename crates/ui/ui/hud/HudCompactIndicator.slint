@@ -23,7 +23,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
             height: ThemeTokens.icon-size-sm;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            source: @image-url("../../assets/icons/pressflow.svg");
+            source: @image-url("../../../../assets/icons/pressflow.svg");
             image-fit: contain;
         }
     }
@@ -44,7 +44,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
                 text: root.compact-keys;
                 color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-sm;
-                font-weight: 700;
+                font-weight: ThemeTokens.font-weight-bold;
                 vertical-alignment: center;
             }
         }
@@ -54,7 +54,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
         text: root.compact-label;
         color: ThemeTokens.text-primary;
         font-size: ThemeTokens.font-sm;
-        font-weight: 600;
+        font-weight: ThemeTokens.font-weight-semibold;
         vertical-alignment: center;
         min-width: 0px;
         max-width: 240px;

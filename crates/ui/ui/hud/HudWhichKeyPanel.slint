@@ -34,7 +34,7 @@ export component HudWhichKeyPanel inherits VerticalLayout {
             text: root.breadcrumb;
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-md;
-            font-weight: 700;
+            font-weight: ThemeTokens.font-weight-bold;
             vertical-alignment: center;
             min-width: 0px;
             overflow: elide;
@@ -84,15 +84,26 @@ export component HudWhichKeyPanel inherits VerticalLayout {
     }
 
     // Multi-column Which-Key Grid
-    if !root.is-loading && root.items.length > 0 : GridLayout {
-        spacing-vertical: ThemeTokens.space-2xs;
-        spacing-horizontal: ThemeTokens.space-md;
+    if !root.is-loading && root.items.length > 0 : Rectangle {
+        property <int> cols: Math.max(1, root.columns);
+        property <int> rows: Math.ceil(root.items.length * 1.0 / cols);
+        property <length> col-gap: ThemeTokens.space-md;
+        property <length> row-gap: ThemeTokens.space-2xs;
+        property <length> cell-width: Math.max(0px, (self.width - (cols - 1) * col-gap) / cols);
+        horizontal-stretch: 1;
+        min-width: cols * 120px + Math.max(0, cols - 1) * col-gap;
+        preferred-height: rows * ThemeTokens.hud-item-height + Math.max(0, rows - 1) * row-gap;
+
         for item[idx] in root.items : Rectangle {
-            row: Math.floor(idx / Math.max(1, root.columns));
-            col: Math.mod(idx, Math.max(1, root.columns));
+            property <int> r: Math.floor(idx / cols);
+            property <int> c: Math.mod(idx, cols);
+            x: c * (cell-width + col-gap);
+            y: r * (ThemeTokens.hud-item-height + row-gap);
+            width: cell-width;
             height: ThemeTokens.hud-item-height;
             border-radius: ThemeTokens.radius-sm;
             background: item.active ? ThemeTokens.accent-subtle : transparent;
+            clip: true;
 
             HorizontalLayout {
                 padding-left: ThemeTokens.space-2xs;
@@ -108,7 +119,7 @@ export component HudWhichKeyPanel inherits VerticalLayout {
 
             if root.any-icons : Rectangle {
                 width: ThemeTokens.icon-size-sm;
-                if item.has-icon : Image {
+                if item.icon.width > 0 : Image {
                     source: item.icon;
                     width: ThemeTokens.icon-size-sm;
                     height: ThemeTokens.icon-size-sm;
@@ -121,10 +132,10 @@ export component HudWhichKeyPanel inherits VerticalLayout {
                 text: item.label;
                 color: (item.active || item.is-group) ? ThemeTokens.accent : ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-md;
-                font-weight: item.is-group ? 600 : 500;
+                font-weight: item.is-group ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-medium;
                 vertical-alignment: center;
                 overflow: elide;
-                min-width: 110px;
+                min-width: 0px;
                 preferred-width: 140px;
                 horizontal-stretch: 1;
             }
@@ -133,7 +144,7 @@ export component HudWhichKeyPanel inherits VerticalLayout {
                 text: "›";
                 color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-lg;
-                font-weight: 700;
+                font-weight: ThemeTokens.font-weight-bold;
                 vertical-alignment: center;
             }
         }
