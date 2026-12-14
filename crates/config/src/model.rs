@@ -15,8 +15,10 @@ pub struct Config {
 #[serde(rename_all = "kebab-case")]
 pub enum HeaderMode {
     #[default]
-    Default,
-    Standard,
+    #[serde(alias = "default")]
+    System,
+    #[serde(alias = "standard")]
+    Integrated,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
