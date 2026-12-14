@@ -23,7 +23,7 @@ component TerminalToggle inherits Rectangle {
         text: "Term";
         color: root.active ? ThemeTokens.accent : ThemeTokens.text-secondary;
         font-size: ThemeTokens.font-sm;
-        font-weight: 600;
+        font-weight: ThemeTokens.font-weight-semibold;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -56,14 +56,14 @@ component FlagChip inherits Rectangle {
             text: root.label;
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-sm;
-            font-weight: 600;
+            font-weight: ThemeTokens.font-weight-semibold;
             vertical-alignment: center;
         }
         Text {
             text: "×";
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-sm;
-            font-weight: 700;
+            font-weight: ThemeTokens.font-weight-bold;
             vertical-alignment: center;
         }
     }
@@ -89,6 +89,33 @@ export component ChordTreeRow inherits Rectangle {
         root.drag-pointer-x = abs-x + mx - root.layout-origin-x;
         root.drag-pointer-y = abs-y + my - root.layout-origin-y;
     }
+    pure function map-common-key-name(key: string) -> string {
+        return (key == Key.Tab || key == Key.Backtab) ? "Tab" :
+               (key == Key.Space || key == " ") ? "Space" :
+               key == Key.Home ? "Home" :
+               key == Key.End ? "End" :
+               key == Key.PageUp ? "PageUp" :
+               key == Key.PageDown ? "PageDown" :
+               key == Key.Insert ? "Insert" :
+               key == Key.UpArrow ? "Up" :
+               key == Key.DownArrow ? "Down" :
+               key == Key.LeftArrow ? "Left" :
+               key == Key.RightArrow ? "Right" :
+               key == Key.F1 ? "F1" : key == Key.F2 ? "F2" :
+               key == Key.F3 ? "F3" : key == Key.F4 ? "F4" :
+               key == Key.F5 ? "F5" : key == Key.F6 ? "F6" :
+               key == Key.F7 ? "F7" : key == Key.F8 ? "F8" :
+               key == Key.F9 ? "F9" : key == Key.F10 ? "F10" :
+               key == Key.F11 ? "F11" : key == Key.F12 ? "F12" :
+               key == Key.F13 ? "F13" : key == Key.F14 ? "F14" :
+               key == Key.F15 ? "F15" : key == Key.F16 ? "F16" :
+               key == Key.F17 ? "F17" : key == Key.F18 ? "F18" :
+               key == Key.F19 ? "F19" : key == Key.F20 ? "F20" :
+               key == Key.F21 ? "F21" : key == Key.F22 ? "F22" :
+               key == Key.F23 ? "F23" : key == Key.F24 ? "F24" :
+               key;
+    }
+
     in property <TreeNodeItem> node;
     in property <int> idx: 0;
     in property <[DesktopAppItem]> desktop-apps: [];
@@ -133,8 +160,8 @@ export component ChordTreeRow inherits Rectangle {
     callback drag-drop(int, length, length);
     callback drag-cancel();
 
-    height: (node.is-group-footer && !root.drag-active) ? ThemeTokens.control-height-md : ((node.visible && node.matches-filter && !node.is-group-footer) ? ThemeTokens.row-height : 0px);
-    visible: node.is-group-footer ? !root.drag-active : (node.visible && node.matches-filter);
+    height: (node.visible && node.matches-filter) ? (node.is-group-footer ? (!root.drag-active ? ThemeTokens.control-height-md : 0px) : ThemeTokens.row-height) : 0px;
+    visible: node.visible && node.matches-filter && (!node.is-group-footer || !root.drag-active);
     clip: true;
     border-radius: ThemeTokens.radius-sm;
     background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent-subtle : transparent;
@@ -168,7 +195,7 @@ export component ChordTreeRow inherits Rectangle {
                 text: "+ Add Action";
                 color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-xs;
-                font-weight: 600;
+                font-weight: ThemeTokens.font-weight-semibold;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -190,7 +217,7 @@ export component ChordTreeRow inherits Rectangle {
                 text: "+ Add Group";
                 color: ThemeTokens.text-secondary;
                 font-size: ThemeTokens.font-xs;
-                font-weight: 600;
+                font-weight: ThemeTokens.font-weight-semibold;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -309,7 +336,7 @@ export component ChordTreeRow inherits Rectangle {
                         text: keycap.listening ? "..." : ((node.key == " " || node.key == "<Space>") ? "␣" : node.key);
                         color: keycap.listening ? ThemeTokens.accent-text : ThemeTokens.keycap-fg;
                         font-size: ThemeTokens.font-md;
-                        font-weight: 700;
+                        font-weight: ThemeTokens.font-weight-bold;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -397,33 +424,10 @@ export component ChordTreeRow inherits Rectangle {
                                         ((event.modifiers.shift || event.text == Key.Backtab) ? "S-" : "") +
                                         (event.modifiers.meta ? "D-" : "") +
                                         (event.text == Key.Return ? "CR" :
-                                         (event.text == Key.Tab || event.text == Key.Backtab) ? "Tab" :
                                          event.text == Key.Backspace ? "BS" :
                                          event.text == Key.Delete ? "Del" :
                                          event.text == Key.Escape ? "Esc" :
-                                         event.text == Key.Space || event.text == " " ? "Space" :
-                                         event.text == Key.Home ? "Home" :
-                                         event.text == Key.End ? "End" :
-                                         event.text == Key.PageUp ? "PageUp" :
-                                         event.text == Key.PageDown ? "PageDown" :
-                                         event.text == Key.Insert ? "Insert" :
-                                         event.text == Key.UpArrow ? "Up" :
-                                         event.text == Key.DownArrow ? "Down" :
-                                         event.text == Key.LeftArrow ? "Left" :
-                                         event.text == Key.RightArrow ? "Right" :
-                                         event.text == Key.F1 ? "F1" : event.text == Key.F2 ? "F2" :
-                                         event.text == Key.F3 ? "F3" : event.text == Key.F4 ? "F4" :
-                                         event.text == Key.F5 ? "F5" : event.text == Key.F6 ? "F6" :
-                                         event.text == Key.F7 ? "F7" : event.text == Key.F8 ? "F8" :
-                                         event.text == Key.F9 ? "F9" : event.text == Key.F10 ? "F10" :
-                                         event.text == Key.F11 ? "F11" : event.text == Key.F12 ? "F12" :
-                                         event.text == Key.F13 ? "F13" : event.text == Key.F14 ? "F14" :
-                                         event.text == Key.F15 ? "F15" : event.text == Key.F16 ? "F16" :
-                                         event.text == Key.F17 ? "F17" : event.text == Key.F18 ? "F18" :
-                                         event.text == Key.F19 ? "F19" : event.text == Key.F20 ? "F20" :
-                                         event.text == Key.F21 ? "F21" : event.text == Key.F22 ? "F22" :
-                                         event.text == Key.F23 ? "F23" : event.text == Key.F24 ? "F24" :
-                                         event.text) + ">"
+                                         root.map-common-key-name(event.text)) + ">"
                                     );
                                 } else {
                                     root.update-key(idx, event.text);
@@ -469,7 +473,7 @@ export component ChordTreeRow inherits Rectangle {
                     text: node.expanded ? "▾" : "▸";
                     color: ThemeTokens.accent-text;
                     font-size: ThemeTokens.font-lg;
-                    font-weight: 700;
+                    font-weight: ThemeTokens.font-weight-bold;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -478,7 +482,7 @@ export component ChordTreeRow inherits Rectangle {
                     text: "Group";
                     color: ThemeTokens.accent-text;
                     font-size: ThemeTokens.font-sm;
-                    font-weight: 600;
+                    font-weight: ThemeTokens.font-weight-semibold;
                     vertical-alignment: center;
                 }
             }
@@ -523,10 +527,15 @@ export component ChordTreeRow inherits Rectangle {
                         self.text = self.synced-label;
                     }
                 }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        self.text = self.synced-label;
+                    }
+                }
                 init => { self.text = node.label; }
                 color: ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
-                font-weight: node.is-group ? 600 : 400;
+                font-weight: node.is-group ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-regular;
                 vertical-alignment: center;
                 single-line: true;
                 x: ThemeTokens.space-sm;
@@ -619,6 +628,11 @@ export component ChordTreeRow inherits Rectangle {
                             self.text = self.synced-vol-step;
                         }
                     }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-vol-step;
+                        }
+                    }
                     init => { self.text = node.volume-step; }
                     color: ThemeTokens.text-primary;
                     font-size: ThemeTokens.font-sm;
@@ -653,7 +667,7 @@ export component ChordTreeRow inherits Rectangle {
             selected(val) => { root.update-command(idx, val); }
         }
 
-        if !node.is-group && node.action-type != "Application" && node.action-type != "Media" && node.action-type != "Volume" && node.action-type != "WM" && (node.action-type == "Command" || node.action-type == "URL" || node.action-type == "Key" || node.action-type == "Snippet" || root.plugin-options.length == 0) : HorizontalLayout {
+        if !node.is-group && (node.action-type == "Command" || node.action-type == "URL" || node.action-type == "Key" || node.action-type == "Snippet" || (!root.is-builtin-type && root.plugin-options.length == 0)) : HorizontalLayout {
             horizontal-stretch: 1;
             spacing: ThemeTokens.space-2xs;
 
@@ -679,6 +693,11 @@ export component ChordTreeRow inherits Rectangle {
                     accessible-label: "Command";
                     property <string> synced-command: node.command;
                     changed synced-command => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-command;
+                        }
+                    }
+                    changed has-focus => {
                         if (!self.has-focus) {
                             self.text = self.synced-command;
                         }
@@ -738,34 +757,10 @@ export component ChordTreeRow inherits Rectangle {
                             (event.modifiers.shift || event.text == Key.Backtab ? "Shift+" : "") +
                             (event.modifiers.meta ? "Super+" : "") +
                             (event.text == Key.Return ? "Return" :
-                             event.text == Key.Tab ? "Tab" :
-                             event.text == Key.Backtab ? "Tab" :
                              event.text == Key.Backspace ? "BackSpace" :
                              event.text == Key.Delete ? "Delete" :
-                             event.text == Key.Space || event.text == " " ? "Space" :
-                             event.text == Key.UpArrow ? "Up" :
-                             event.text == Key.DownArrow ? "Down" :
-                             event.text == Key.LeftArrow ? "Left" :
-                             event.text == Key.RightArrow ? "Right" :
-                             event.text == Key.Home ? "Home" :
-                             event.text == Key.End ? "End" :
-                             event.text == Key.PageUp ? "PageUp" :
-                             event.text == Key.PageDown ? "PageDown" :
-                             event.text == Key.Insert ? "Insert" :
                              event.text == Key.Escape ? "Escape" :
-                             event.text == Key.F1 ? "F1" : event.text == Key.F2 ? "F2" :
-                             event.text == Key.F3 ? "F3" : event.text == Key.F4 ? "F4" :
-                             event.text == Key.F5 ? "F5" : event.text == Key.F6 ? "F6" :
-                             event.text == Key.F7 ? "F7" : event.text == Key.F8 ? "F8" :
-                             event.text == Key.F9 ? "F9" : event.text == Key.F10 ? "F10" :
-                             event.text == Key.F11 ? "F11" : event.text == Key.F12 ? "F12" :
-                             event.text == Key.F13 ? "F13" : event.text == Key.F14 ? "F14" :
-                             event.text == Key.F15 ? "F15" : event.text == Key.F16 ? "F16" :
-                             event.text == Key.F17 ? "F17" : event.text == Key.F18 ? "F18" :
-                             event.text == Key.F19 ? "F19" : event.text == Key.F20 ? "F20" :
-                             event.text == Key.F21 ? "F21" : event.text == Key.F22 ? "F22" :
-                             event.text == Key.F23 ? "F23" : event.text == Key.F24 ? "F24" :
-                             event.text)
+                             root.map-common-key-name(event.text))
                         );
                         root.recording-key-idx = -1;
                         return accept;

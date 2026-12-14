@@ -10,7 +10,7 @@ export { DesktopAppItem, TreeNodeItem }
 component ColHeader inherits Text {
     color: ThemeTokens.text-secondary;
     font-size: ThemeTokens.font-xs;
-    font-weight: 700;
+    font-weight: ThemeTokens.font-weight-bold;
     vertical-alignment: center;
 }
 
@@ -55,6 +55,7 @@ export component ChordTreeTab inherits VerticalLayout {
     function cancel-drag() {
         root.drag-active = false;
         root.drag-src-idx = -1;
+        root.drag-src-end = -1;
         root.drop-indicator-y = -1px;
         root.drop-into-idx = -1;
         root.drag-cancel();
@@ -100,7 +101,7 @@ export component ChordTreeTab inherits VerticalLayout {
                 text: root.duplicate-count + " duplicate key binding(s) detected in current tree";
                 color: ThemeTokens.danger;
                 font-size: ThemeTokens.font-sm;
-                font-weight: 600;
+                font-weight: ThemeTokens.font-weight-semibold;
                 vertical-alignment: center;
             }
         }
@@ -290,7 +291,7 @@ export component ChordTreeTab inherits VerticalLayout {
                         text: root.drag-preview-key;
                         color: ThemeTokens.accent-text;
                         font-size: ThemeTokens.font-sm;
-                        font-weight: 700;
+                        font-weight: ThemeTokens.font-weight-bold;
                         vertical-alignment: center;
                     }
 
@@ -366,22 +367,24 @@ export component ChordTreeTab inherits VerticalLayout {
                 }
             }
         }
+
+        if root.drag-active : FocusScope {
+            width: 0px;
+            height: 0px;
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.cancel-drag();
+                    return accept;
+                }
+                return reject;
+            }
+        }
     }
 
     // Pinned Add buttons below tree
     ChordTreeAddBar {
         add-action => { root.add-action(); }
         add-group => { root.add-group(); }
-    }
-
-    if root.drag-active : FocusScope {
-        init => { self.focus(); }
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                root.cancel-drag();
-                return accept;
-            }
-            return reject;
-        }
     }
 }
