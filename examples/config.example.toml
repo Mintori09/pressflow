@@ -1,4 +1,5 @@
 [appearance]
+header_mode = "default" # default | standard
 color_scheme = "system" # system | light | dark
 corner_radius = 12.0
 border_width = 1.0

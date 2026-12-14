@@ -13,6 +13,14 @@ pub struct Config {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+pub enum HeaderMode {
+    #[default]
+    Default,
+    Standard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum ColorScheme {
     #[default]
     System,
@@ -55,6 +63,7 @@ pub enum CheatsheetIdleMode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AppearanceConfig {
+    pub header_mode: HeaderMode,
     pub color_scheme: ColorScheme,
     pub corner_radius: f32,
     pub border_width: f32,
@@ -68,6 +77,7 @@ pub struct AppearanceConfig {
 impl Default for AppearanceConfig {
     fn default() -> Self {
         Self {
+            header_mode: HeaderMode::default(),
             color_scheme: ColorScheme::default(),
             corner_radius: 12.0,
             border_width: 1.0,
