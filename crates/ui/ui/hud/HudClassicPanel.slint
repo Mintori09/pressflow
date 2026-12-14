@@ -33,7 +33,7 @@ export component HudClassicPanel inherits VerticalLayout {
                 text: "Pressflow";
                 color: ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
-                font-weight: 700;
+                font-weight: ThemeTokens.font-weight-bold;
                 vertical-alignment: center;
             }
             if root.is-sticky : HudStatusPill {
@@ -47,7 +47,7 @@ export component HudClassicPanel inherits VerticalLayout {
                 text: root.breadcrumb;
                 color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-sm;
-                font-weight: 700;
+                font-weight: ThemeTokens.font-weight-bold;
                 vertical-alignment: center;
                 min-width: 0px;
                 overflow: elide;
@@ -97,7 +97,7 @@ export component HudClassicPanel inherits VerticalLayout {
 
             if root.any-icons : Rectangle {
                 width: ThemeTokens.icon-size-sm;
-                if item.has-icon : Image {
+                if item.icon.width > 0 : Image {
                     source: item.icon;
                     width: ThemeTokens.icon-size-sm;
                     height: ThemeTokens.icon-size-sm;
@@ -110,7 +110,7 @@ export component HudClassicPanel inherits VerticalLayout {
                 text: item.label;
                 color: item.active ? ThemeTokens.accent : ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
-                font-weight: 600;
+                font-weight: ThemeTokens.font-weight-semibold;
                 vertical-alignment: center;
                 min-width: 0px;
                 overflow: elide;
@@ -132,7 +132,7 @@ export component HudClassicPanel inherits VerticalLayout {
                 text: "›";
                 color: ThemeTokens.accent-text;
                 font-size: ThemeTokens.font-lg;
-                font-weight: 700;
+                font-weight: ThemeTokens.font-weight-bold;
                 vertical-alignment: center;
             }
         }

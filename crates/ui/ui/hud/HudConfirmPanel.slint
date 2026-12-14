@@ -22,7 +22,7 @@ export component HudConfirmPanel inherits VerticalLayout {
             text: root.breadcrumb;
             color: ThemeTokens.accent-text;
             font-size: ThemeTokens.font-sm;
-            font-weight: 700;
+            font-weight: ThemeTokens.font-weight-bold;
             vertical-alignment: center;
         }
 
@@ -45,7 +45,7 @@ export component HudConfirmPanel inherits VerticalLayout {
             text: root.action-label != "" ? ("Run \"" + root.action-label + "\"?") : "Run this action?";
             color: ThemeTokens.text-primary;
             font-size: ThemeTokens.font-md;
-            font-weight: 600;
+            font-weight: ThemeTokens.font-weight-semibold;
             wrap: word-wrap;
         }
 
