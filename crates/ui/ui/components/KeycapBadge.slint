@@ -32,7 +32,7 @@ export component KeycapBadge inherits Rectangle {
             text: (root.key-char == " " || root.key-char == "<Space>") ? "␣" : root.key-char;
             color: root.active ? ThemeTokens.accent-fg : ThemeTokens.keycap-fg;
             font-size: ThemeTokens.font-sm;
-            font-weight: 700;
+            font-weight: ThemeTokens.font-weight-bold;
             horizontal-alignment: center;
             vertical-alignment: center;
         }

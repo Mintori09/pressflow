@@ -80,16 +80,22 @@ export component AnchorGrid inherits Rectangle {
         }
     }
 
-    GridLayout {
-        padding: ThemeTokens.space-2xs;
-        spacing: ThemeTokens.space-3xs;
+    Rectangle {
+        clip: true;
+        property <length> pad: ThemeTokens.space-2xs;
+        property <length> gap: ThemeTokens.space-3xs;
+        property <length> cell-size: ThemeTokens.control-height-sm;
+        preferred-width: pad * 2 + cell-size * 3 + gap * 2;
+        preferred-height: pad * 2 + cell-size * 3 + gap * 2;
 
         for cell[idx] in root.cells : Rectangle {
             property <bool> is-selected: root.effective-anchor == cell.id;
-            row: Math.floor(idx / 3);
-            col: Math.mod(idx, 3);
-            width: ThemeTokens.control-height-sm;
-            height: ThemeTokens.control-height-sm;
+            property <int> r: Math.floor(idx / 3);
+            property <int> c: Math.mod(idx, 3);
+            x: pad + c * (cell-size + gap);
+            y: pad + r * (cell-size + gap);
+            width: cell-size;
+            height: cell-size;
             border-radius: ThemeTokens.radius-sm;
             background: is-selected ? ThemeTokens.accent : (ta.has-hover ? ThemeTokens.bg-hover : transparent);
             accessible-role: button;
@@ -99,7 +105,7 @@ export component AnchorGrid inherits Rectangle {
                 text: cell.glyph;
                 color: is-selected ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-md;
-                font-weight: is-selected ? 700 : 500;
+                font-weight: is-selected ? ThemeTokens.font-weight-bold : ThemeTokens.font-weight-medium;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
