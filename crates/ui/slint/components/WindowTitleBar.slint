@@ -1,0 +1,287 @@
+import { ThemeTokens } from "../tokens.slint";
+import { SegmentedControl } from "SegmentedControl.slint";
+
+component WindowControlButton inherits Rectangle {
+    in property <string> kind; // "minimize" | "maximize" | "restore" | "close"
+    in property <string> icon-style: "gnome"; // "gnome" | "kde"
+    in property <string> accessible-name;
+    callback clicked();
+
+    property <bool> is-close: root.kind == "close";
+    property <length> glyph-size-sm: 9px;
+    property <length> glyph-size-md: 10px;
+    property <length> glyph-size-lg: 11px;
+    property <length> glyph-stroke: 1.5px;
+    property <length> glyph-stroke-kde: 1.75px;
+
+    width: ThemeTokens.window-btn-height;
+    height: ThemeTokens.window-btn-height;
+    border-radius: ThemeTokens.window-btn-height / 2;
+    background: root.is-close
+        ? (ta.pressed ? ThemeTokens.danger-pressed : ta.has-hover ? ThemeTokens.danger : ThemeTokens.bg-elevated)
+        : (ta.pressed ? ThemeTokens.bg-control-pressed : ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-elevated);
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : 0px;
+    border-color: ThemeTokens.focus-ring;
+    animate background { duration: ThemeTokens.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: root.accessible-name;
+
+    property <color> icon-color: (root.is-close && (ta.has-hover || ta.pressed))
+        ? ThemeTokens.accent-fg
+        : ThemeTokens.text-primary;
+
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // Minimize glyph: GNOME (−) or KDE (⌄)
+    if root.kind == "minimize" && root.icon-style != "kde" : Rectangle {
+        width: root.glyph-size-md;
+        height: root.glyph-stroke;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 1px;
+        background: root.icon-color;
+    }
+    if root.kind == "minimize" && root.icon-style == "kde" : Path {
+        width: root.glyph-size-md;
+        height: root.glyph-size-md;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke: root.icon-color;
+        stroke-width: root.glyph-stroke-kde;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        MoveTo { x: 1.5; y: 3.5; }
+        LineTo { x: 5; y: 7; }
+        LineTo { x: 8.5; y: 3.5; }
+    }
+
+    // Maximize glyph: GNOME (□) or KDE (^)
+    if root.kind == "maximize" && root.icon-style != "kde" : Rectangle {
+        width: root.glyph-size-sm;
+        height: root.glyph-size-sm;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 2px;
+        border-width: root.glyph-stroke;
+        border-color: root.icon-color;
+    }
+    if root.kind == "maximize" && root.icon-style == "kde" : Path {
+        width: root.glyph-size-md;
+        height: root.glyph-size-md;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke: root.icon-color;
+        stroke-width: root.glyph-stroke-kde;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        MoveTo { x: 1.5; y: 6.5; }
+        LineTo { x: 5; y: 3; }
+        LineTo { x: 8.5; y: 6.5; }
+    }
+
+    // Restore glyph: GNOME (❐) or KDE (◇)
+    if root.kind == "restore" && root.icon-style != "kde" : Rectangle {
+        width: root.glyph-size-lg;
+        height: root.glyph-size-lg;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+
+        Rectangle {
+            x: 3px;
+            y: 0px;
+            width: 8px;
+            height: 8px;
+            border-radius: 1.5px;
+            border-width: root.glyph-stroke;
+            border-color: root.icon-color;
+        }
+        Rectangle {
+            x: 0px;
+            y: 3px;
+            width: 8px;
+            height: 8px;
+            border-radius: 1.5px;
+            border-width: root.glyph-stroke;
+            border-color: root.icon-color;
+            background: root.background;
+        }
+    }
+    if root.kind == "restore" && root.icon-style == "kde" : Path {
+        width: root.glyph-size-md;
+        height: root.glyph-size-md;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke: root.icon-color;
+        stroke-width: root.glyph-stroke-kde;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        MoveTo { x: 5; y: 1.5; }
+        LineTo { x: 8.5; y: 5; }
+        LineTo { x: 5; y: 8.5; }
+        LineTo { x: 1.5; y: 5; }
+        Close {}
+    }
+
+    // Close glyph (×)
+    if root.kind == "close" : Path {
+        width: root.glyph-size-sm;
+        height: root.glyph-size-sm;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke: root.icon-color;
+        stroke-width: root.glyph-stroke;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        MoveTo { x: 1; y: 1; }
+        LineTo { x: 9; y: 9; }
+        MoveTo { x: 9; y: 1; }
+        LineTo { x: 1; y: 9; }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component WindowTitleBar inherits Rectangle {
+    in property <string> title: "Pressflow";
+    in property <[string]> tab-options;
+    in property <int> active-tab: 0;
+    in property <bool> is-maximized: false;
+    in property <string> window-control-style: "gnome"; // "gnome" | "kde"
+
+    callback tab-selected(int);
+    callback drag-started();
+    callback minimize-clicked();
+    callback toggle-maximize-clicked();
+    callback close-clicked();
+
+    height: ThemeTokens.titlebar-height;
+    background: ThemeTokens.bg-primary;
+
+    // Background drag & double-click area (sits behind tabs and buttons)
+    drag-ta := TouchArea {
+        property <bool> pressed-for-drag: false;
+        property <bool> drag-dispatched: false;
+        property <length> press-x: 0px;
+        property <length> press-y: 0px;
+
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                self.pressed-for-drag = true;
+                self.drag-dispatched = false;
+                self.press-x = self.mouse-x;
+                self.press-y = self.mouse-y;
+            } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                self.pressed-for-drag = false;
+                self.drag-dispatched = false;
+            }
+        }
+        moved => {
+            if (self.pressed-for-drag && !self.drag-dispatched) {
+                if (Math.abs(self.mouse-x - self.press-x) > 4px || Math.abs(self.mouse-y - self.press-y) > 4px) {
+                    self.drag-dispatched = true;
+                    self.pressed-for-drag = false;
+                    root.drag-started();
+                }
+            }
+        }
+        double-clicked => {
+            self.pressed-for-drag = false;
+            self.drag-dispatched = false;
+            root.toggle-maximize-clicked();
+        }
+    }
+
+    // Left: App brand
+    HorizontalLayout {
+        x: ThemeTokens.space-md;
+        y: 0px;
+        height: parent.height - ThemeTokens.divider-width;
+        spacing: ThemeTokens.space-sm;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: ThemeTokens.icon-size-sm;
+                height: ThemeTokens.icon-size-sm;
+                source: @image-url("../../../../assets/icons/pressflow.svg");
+                image-fit: contain;
+            }
+        }
+
+        Text {
+            text: root.title;
+            color: ThemeTokens.text-primary;
+            font-size: ThemeTokens.font-md;
+            font-weight: ThemeTokens.font-weight-semibold;
+            vertical-alignment: center;
+        }
+    }
+
+    // Center: Integrated 3-Tab SegmentedControl
+    if root.tab-options.length > 0 : SegmentedControl {
+        width: Math.max(0px, Math.min(340px, parent.width - 320px));
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - ThemeTokens.divider-width - self.height) / 2;
+        item-height: ThemeTokens.control-height-sm;
+        options: root.tab-options;
+        active-index: root.active-tab;
+        selected(idx) => { root.tab-selected(idx); }
+    }
+
+    // Right: Window controls (Minimize, Maximize/Restore, Close)
+    Rectangle {
+        x: parent.width - controls-row.preferred-width - ThemeTokens.space-md;
+        y: (parent.height - ThemeTokens.divider-width - ThemeTokens.window-btn-height) / 2;
+        width: controls-row.preferred-width;
+        height: ThemeTokens.window-btn-height;
+
+        // Absorb clicks in the gaps between buttons so they don't trigger titlebar double-click
+        TouchArea {}
+
+        controls-row := HorizontalLayout {
+            height: parent.height;
+            spacing: ThemeTokens.space-3xs;
+
+            WindowControlButton {
+                kind: "minimize";
+                icon-style: root.window-control-style;
+                accessible-name: "Minimize window";
+                clicked => { root.minimize-clicked(); }
+            }
+            WindowControlButton {
+                kind: root.is-maximized ? "restore" : "maximize";
+                icon-style: root.window-control-style;
+                accessible-name: root.is-maximized ? "Restore window" : "Maximize window";
+                clicked => { root.toggle-maximize-clicked(); }
+            }
+            WindowControlButton {
+                kind: "close";
+                icon-style: root.window-control-style;
+                accessible-name: "Close window";
+                clicked => { root.close-clicked(); }
+            }
+        }
+    }
+
+    // Subtle bottom separator
+    Rectangle {
+        y: parent.height - ThemeTokens.divider-width;
+        width: 100%;
+        height: ThemeTokens.divider-width;
+        background: ThemeTokens.border-subtle;
+    }
+}

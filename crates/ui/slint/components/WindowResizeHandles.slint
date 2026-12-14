@@ -1,0 +1,75 @@
+import { ThemeTokens } from "../tokens.slint";
+
+component ResizeHandle inherits TouchArea {
+    in property <string> direction;
+    callback resize-started(string);
+
+    pointer-event(ev) => {
+        if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+            root.resize-started(root.direction);
+        }
+    }
+}
+
+export component WindowResizeHandles inherits Rectangle {
+    in property <bool> enabled: true;
+    callback resize-started(string);
+
+    property <length> b: ThemeTokens.resize-border;
+    property <length> top-b: ThemeTokens.resize-border-top;
+    property <length> c: ThemeTokens.resize-border-corner;
+
+    if root.enabled : Rectangle {
+        // Edges
+        ResizeHandle {
+            x: root.c; y: 0px; width: parent.width - root.c * 2; height: root.top-b;
+            mouse-cursor: ns-resize;
+            direction: "n";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: root.c; y: parent.height - root.b; width: parent.width - root.c * 2; height: root.b;
+            mouse-cursor: ns-resize;
+            direction: "s";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: 0px; y: root.c; width: root.b; height: parent.height - root.c * 2;
+            mouse-cursor: ew-resize;
+            direction: "w";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: parent.width - root.b; y: root.c; width: root.b; height: parent.height - root.c * 2;
+            mouse-cursor: ew-resize;
+            direction: "e";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+
+        // Corners
+        ResizeHandle {
+            x: 0px; y: 0px; width: root.c; height: root.c;
+            mouse-cursor: nwse-resize;
+            direction: "nw";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: parent.width - root.c; y: 0px; width: root.c; height: root.c;
+            mouse-cursor: nesw-resize;
+            direction: "ne";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: 0px; y: parent.height - root.c; width: root.c; height: root.c;
+            mouse-cursor: nesw-resize;
+            direction: "sw";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+        ResizeHandle {
+            x: parent.width - root.c; y: parent.height - root.c; width: root.c; height: root.c;
+            mouse-cursor: nwse-resize;
+            direction: "se";
+            resize-started(dir) => { root.resize-started(dir); }
+        }
+    }
+}
