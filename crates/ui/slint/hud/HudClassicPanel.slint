@@ -6,6 +6,7 @@ import { HudStatusPill } from "HudStatusPill.slint";
 import { HudStateText } from "HudStateText.slint";
 
 export component HudClassicPanel inherits VerticalLayout {
+    in property <string> title: "Pressflow";
     in property <string> breadcrumb: "[root]";
     in property <string> prompt-hint: "Press key";
     in property <string> error-message: "";
@@ -30,7 +31,7 @@ export component HudClassicPanel inherits VerticalLayout {
         HorizontalLayout {
             spacing: ThemeTokens.space-sm;
             Text {
-                text: "Pressflow";
+                text: root.title;
                 color: ThemeTokens.text-primary;
                 font-size: ThemeTokens.font-sm;
                 font-weight: ThemeTokens.font-weight-bold;

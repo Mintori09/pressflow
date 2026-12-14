@@ -85,11 +85,13 @@ export component HudConfirmPanel inherits VerticalLayout {
         height: ThemeTokens.control-height-md;
 
         key-pressed(event) => {
-            if (event.text == "y" || event.text == "Y" || event.text == Key.Return) {
+            let has-non-shift = event.modifiers.control || event.modifiers.alt || event.modifiers.meta;
+            let no-mods = !has-non-shift && !event.modifiers.shift;
+            if ((event.text == Key.Return && no-mods) || ((event.text == "y" || event.text == "Y") && !has-non-shift)) {
                 root.confirmed();
                 return accept;
             }
-            if (event.text == "n" || event.text == "N" || event.text == Key.Escape) {
+            if ((event.text == Key.Escape && no-mods) || ((event.text == "n" || event.text == "N") && !has-non-shift)) {
                 root.cancelled();
                 return accept;
             }
