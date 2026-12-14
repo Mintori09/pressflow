@@ -63,6 +63,7 @@ export component ActionButton inherits Rectangle {
         enabled: !root.disabled;
         mouse-cursor: root.disabled ? default : pointer;
         clicked => {
+            fs.focus();
             root.clicked();
         }
     }
