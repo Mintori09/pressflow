@@ -1,0 +1,4 @@
+{
+  "edition": "1.19",
+  "include_paths": ["crates/ui/slint"]
+}
