@@ -19,8 +19,8 @@ build-fast:
     cargo build --profile release-fast
 
 # Fast view for slint
-slint file="crates/ui/ui/preferences.slint" *args:
-    slint-viewer -I ui --auto-reload {{file}} {{args}}
+slint file="crates/ui/slint/preferences.slint" *args:
+    slint-viewer -I crates/ui/slint --auto-reload {{file}} {{args}}
 
 # Check compilation across all targets
 check:
