@@ -1,3 +1,5 @@
+mod settings;
+
 use clap::Parser;
 use config::{default_config_path, model::Config};
 use pressflow::cli::{Args, Commands};
@@ -21,7 +23,7 @@ fn main() {
             }
         }
         Some(Commands::Settings) => {
-            print!("Settings")
+            settings::open_settings();
         }
         _ => {
             print!("None")
