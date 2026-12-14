@@ -6,3 +6,10 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+slint = { version = "1.13.1", features = [
+  "backend-winit",
+  "renderer-software",
+] }
+
+[build-dependencies]
+slint-build = "1.13.1"
