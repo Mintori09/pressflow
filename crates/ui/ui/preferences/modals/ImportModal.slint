@@ -21,8 +21,6 @@ export component ImportModal inherits Rectangle {
     }
 
     esc-scope := FocusScope {
-        width: 100%;
-        height: 100%;
         key-pressed(event) => {
             if (event.text == Key.Escape) {
                 root.close-import-modal();
@@ -51,7 +49,7 @@ export component ImportModal inherits Rectangle {
                         text: "Import chord snippet";
                         color: ThemeTokens.text-primary;
                         font-size: ThemeTokens.font-lg;
-                        font-weight: 700;
+                        font-weight: ThemeTokens.font-weight-bold;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }

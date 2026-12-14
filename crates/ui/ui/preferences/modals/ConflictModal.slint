@@ -17,8 +17,6 @@ export component ConflictModal inherits Rectangle {
     }
 
     esc-scope := FocusScope {
-        width: 100%;
-        height: 100%;
         key-pressed(event) => {
             if (event.text == Key.Escape) {
                 root.conflict-cancel();
@@ -47,7 +45,7 @@ export component ConflictModal inherits Rectangle {
                         text: "Config file conflict";
                         color: ThemeTokens.text-primary;
                         font-size: ThemeTokens.font-lg;
-                        font-weight: 700;
+                        font-weight: ThemeTokens.font-weight-bold;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }

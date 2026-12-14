@@ -13,7 +13,14 @@ export { TreeNodeItem, DesktopAppItem, ThemeTokens }
 
 export component PreferencesWindow inherits Window {
     in-out property <int> active-tab: 0;
-    changed active-tab => { root.drag-active = false; }
+    changed active-tab => {
+        root.drag-active = false;
+        root.drag-src-idx = -1;
+        root.drag-src-end = -1;
+        root.drop-indicator-y = -1px;
+        root.drop-into-idx = -1;
+        root.drag-cancel();
+    }
     in-out property <string> color-scheme: "system";
     in-out property <string> hud-layout: "classic";
     in-out property <float> corner-radius: 12.0;
