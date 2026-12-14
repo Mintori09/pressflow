@@ -26,8 +26,8 @@ impl ImageCache {
     }
 
     fn insert(&mut self, key: String, img: slint::Image) {
-        if self.map.contains_key(&key) {
-            self.map.insert(key, img);
+        if let Some(existing) = self.map.get_mut(&key) {
+            *existing = img;
             return;
         }
         while self.map.len() >= MAX_IMAGE_CACHE_ENTRIES {
@@ -132,7 +132,10 @@ mod tests {
     fn load_slint_image_falls_back_when_missing() {
         assert_eq!(load_slint_image(None).size().width, 0);
         assert_eq!(load_slint_image(Some("   ")).size().width, 0);
-        assert_eq!(load_slint_image(Some("/nonexistent/icon.svg")).size().width, 0);
+        assert_eq!(
+            load_slint_image(Some("/nonexistent/icon.svg")).size().width,
+            0
+        );
     }
 
     #[test]
@@ -184,7 +187,12 @@ mod tests {
     fn clear_image_cache_empties_cached_entries() {
         let _ = load_slint_image(Some("/nonexistent/clear-cache-test.svg"));
         IMAGE_CACHE.with(|cache| {
-            assert!(cache.borrow().map.contains_key("/nonexistent/clear-cache-test.svg"));
+            assert!(
+                cache
+                    .borrow()
+                    .map
+                    .contains_key("/nonexistent/clear-cache-test.svg")
+            );
         });
         clear_image_cache();
         IMAGE_CACHE.with(|cache| {

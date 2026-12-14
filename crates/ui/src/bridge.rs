@@ -86,7 +86,11 @@ pub struct PreferencesViewState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UiCommand {
     TriggerChord(String),
-    SelectApp { name: String, exec: String, is_terminal: bool },
+    SelectApp {
+        name: String,
+        exec: String,
+        is_terminal: bool,
+    },
     SavePreferences,
     ReloadConfig,
     CloseHud,
