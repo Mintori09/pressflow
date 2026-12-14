@@ -307,6 +307,7 @@ export component ChordTreeRow inherits Rectangle {
                                 }
                             } else if (ev.kind == PointerEventKind.cancel) {
                                 root.drag-active = false;
+                                root.drag-src-idx = -1;
                                 root.drag-cancel();
                             }
                         }
