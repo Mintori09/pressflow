@@ -5,6 +5,7 @@ import { AnchorGrid } from "../components/AnchorGrid.slint";
 import { KeycapBadge } from "../components/KeycapBadge.slint";
 
 export component AppearanceTab inherits Flickable {
+    in-out property <string> header-mode: "system";
     in-out property <string> color-scheme: "system";
     in-out property <string> hud-layout: "classic";
     in-out property <float> corner-radius: 12.0;
@@ -37,6 +38,33 @@ export component AppearanceTab inherits Flickable {
                 padding: ThemeTokens.space-md;
                 spacing: ThemeTokens.space-sm;
                 alignment: start;
+
+                // Header mode segmented control
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-md;
+                    alignment: space-between;
+                    Text {
+                        text: "Header mode";
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-sm;
+                        font-weight: ThemeTokens.font-weight-medium;
+                        vertical-alignment: center;
+                    }
+                    SegmentedControl {
+                        width: 232px;
+                        item-height: ThemeTokens.control-height-sm;
+                        options: ["System", "Integrated"];
+                        active-index: root.header-mode == "integrated" ? 1 : 0;
+                        selected(idx) => {
+                            root.header-mode = idx == 1 ? "integrated" : "system";
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: ThemeTokens.divider-width;
+                    background: ThemeTokens.border-subtle;
+                }
 
                 // Color scheme segmented control
                 HorizontalLayout {
@@ -89,14 +117,13 @@ export component AppearanceTab inherits Flickable {
                     }
                 }
 
-                Rectangle {
+                if root.hud-layout == "which-key" : Rectangle {
                     height: ThemeTokens.divider-width;
                     background: ThemeTokens.border-subtle;
                 }
 
                 // Which-Key grid columns
-                SliderRow {
-                    disabled: root.hud-layout != "which-key";
+                if root.hud-layout == "which-key" : SliderRow {
                     label: "Which-Key columns";
                     label-width: 120px;
                     snap-step: 1.0;

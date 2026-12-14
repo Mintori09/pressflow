@@ -1,5 +1,7 @@
 import { ThemeTokens } from "tokens.slint";
 import { SegmentedControl } from "components/SegmentedControl.slint";
+import { WindowTitleBar } from "components/WindowTitleBar.slint";
+import { WindowResizeHandles } from "components/WindowResizeHandles.slint";
 import { ActionButton } from "components/ActionButton.slint";
 import { AppearanceTab } from "preferences/AppearanceTab.slint";
 import { BehaviorTab } from "preferences/BehaviorTab.slint";
@@ -21,6 +23,7 @@ export component PreferencesWindow inherits Window {
         root.drop-into-idx = -1;
         root.drag-cancel();
     }
+    in-out property <string> header-mode: "system";
     in-out property <string> color-scheme: "system";
     in-out property <string> hud-layout: "classic";
     in-out property <float> corner-radius: 12.0;
@@ -134,214 +137,262 @@ export component PreferencesWindow inherits Window {
     }
 
     title: "Pressflow preferences";
+    default-font-family: "Inter";
+    no-frame: root.header-mode == "integrated";
+    in-out property <bool> is-maximized: false;
+    in-out property <string> window-control-style: "gnome";
+    callback minimize-window();
+    callback toggle-maximize-window();
+    callback close-window();
+    callback start-window-drag();
+    callback start-window-resize(string);
     min-width: 680px;
     min-height: 460px;
     preferred-width: 760px;
     preferred-height: 480px;
     background: ThemeTokens.bg-primary;
 
-    FocusScope {
+    Rectangle {
         width: 100%;
         height: 100%;
-        focus-on-click: false;
-        key-pressed(event) => {
-            if (event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
-                if (event.text == "s" || event.text == "S") {
-                    root.save-and-apply();
-                    return accept;
-                }
-                if (event.text == "1") {
-                    root.active-tab = 0;
-                    return accept;
-                }
-                if (event.text == "2") {
-                    root.active-tab = 1;
-                    return accept;
-                }
-                if (event.text == "3") {
-                    root.active-tab = 2;
-                    return accept;
-                }
-            }
-            return reject;
-        }
+        background: ThemeTokens.bg-primary;
+        border-width: (root.header-mode == "integrated" && !root.is-maximized) ? ThemeTokens.border-width : 0px;
+        border-color: ThemeTokens.border-strong;
 
-        VerticalLayout {
-        padding: ThemeTokens.space-md;
-        spacing: ThemeTokens.space-md;
-
-        if root.config-invalid : ConfigErrorBanner {
-            summary: root.config-error-summary;
-            location: root.config-error-location;
-            config-path: root.config-path;
-            open-config-file => { root.open-config-file(); }
-            reload-config => { root.reload-config(); }
-            backup-and-reset-config => { root.backup-and-reset-config(); }
-        }
-
-        if !root.config-invalid && root.validation-warnings.length > 0 : ValidationWarningsBanner {
-            warnings: root.validation-warnings;
-        }
-
-        // 3-Tab Bar (centered, capped width so maximizing doesn't over-stretch)
-        Rectangle {
-            height: tab-bar.preferred-height;
-            tab-bar := SegmentedControl {
-                width: Math.min(parent.width, 360px);
-                x: (parent.width - self.width) / 2;
-                options: ["Appearance", "Behavior", "Chords"];
-                active-index: root.active-tab;
-                selected(idx) => { root.active-tab = idx; }
-            }
-        }
-
-        // Active Tab Viewport
-        Rectangle {
-            vertical-stretch: 1;
-
-            if root.active-tab == 0 : AppearanceTab {
-                width: Math.min(parent.width, 680px);
-                height: 100%;
-                x: (parent.width - self.width) / 2;
-                color-scheme <=> root.color-scheme;
-                hud-layout <=> root.hud-layout;
-                corner-radius <=> root.corner-radius;
-                border-width <=> root.border-width;
-                window-opacity <=> root.window-opacity;
-                columns <=> root.columns;
-                hud-anchor <=> root.hud-anchor;
-                hud-margin <=> root.hud-margin;
-                anchor-changed(a) => {
-                    root.hud-anchor = a;
+        FocusScope {
+            width: 100%;
+            height: 100%;
+            focus-on-click: false;
+            key-pressed(event) => {
+                if (root.import-modal-open || root.conflict-modal-open) {
+                    return reject;
                 }
-                scheme-changed(m) => {
-                    root.scheme-changed(m);
+                if (event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                    if (event.text == "s" || event.text == "S") {
+                        root.save-and-apply();
+                        return accept;
+                    }
+                    if (event.text == "1") {
+                        root.active-tab = 0;
+                        return accept;
+                    }
+                    if (event.text == "2") {
+                        root.active-tab = 1;
+                        return accept;
+                    }
+                    if (event.text == "3") {
+                        root.active-tab = 2;
+                        return accept;
+                    }
                 }
-                layout-changed(l) => {
-                    root.layout-changed(l);
-                }
+                return reject;
             }
 
-            if root.active-tab == 1 : BehaviorTab {
-                width: Math.min(parent.width, 680px);
-                height: 100%;
-                x: (parent.width - self.width) / 2;
-                cheatsheet-delay-ms <=> root.cheatsheet-delay-ms;
-                cheatsheet-hidden <=> root.cheatsheet-hidden;
-                cheatsheet-idle-mode <=> root.cheatsheet-idle-mode;
-                watchdog-secs <=> root.watchdog-secs;
-                key-repeat-suppression <=> root.key-repeat-suppression;
-                auto-close <=> root.auto-close;
-                fetch-url-favicons <=> root.fetch-url-favicons;
-                show-app-icons <=> root.show-app-icons;
-                auto-reload-config <=> root.auto-reload-config;
-                allow-external-url-triggers <=> root.allow-external-url-triggers;
-                default-terminal <=> root.default-terminal;
-                terminal-options: root.behavior-terminal-options;
+            VerticalLayout {
+                padding: 0px;
+                spacing: 0px;
+
+                if root.header-mode == "integrated" : WindowTitleBar {
+                    title: "Pressflow";
+                    tab-options: ["Appearance", "Behavior", "Chords"];
+                    active-tab: root.active-tab;
+                    is-maximized: root.is-maximized;
+                    window-control-style: root.window-control-style;
+                    tab-selected(idx) => { root.active-tab = idx; }
+                    drag-started => { root.start-window-drag(); }
+                    minimize-clicked => { root.minimize-window(); }
+                    toggle-maximize-clicked => { root.toggle-maximize-window(); }
+                    close-clicked => { root.close-window(); }
+                }
+
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    padding: ThemeTokens.space-md;
+                    spacing: ThemeTokens.space-md;
+
+                    if root.header-mode != "integrated" : Rectangle {
+                        height: tab-bar.preferred-height;
+                        tab-bar := SegmentedControl {
+                            width: Math.min(parent.width, 360px);
+                            x: (parent.width - self.width) / 2;
+                            item-height: ThemeTokens.control-height-sm;
+                            options: ["Appearance", "Behavior", "Chords"];
+                            active-index: root.active-tab;
+                            selected(idx) => { root.active-tab = idx; }
+                        }
+                    }
+
+            if root.config-invalid : ConfigErrorBanner {
+                summary: root.config-error-summary;
+                location: root.config-error-location;
+                config-path: root.config-path;
+                open-config-file => { root.open-config-file(); }
+                reload-config => { root.reload-config(); }
+                backup-and-reset-config => { root.backup-and-reset-config(); }
             }
 
-            if root.active-tab == 2 : ChordTreeTab {
-                width: Math.min(parent.width, 1200px);
-                height: 100%;
-                x: (parent.width - self.width) / 2;
-                nodes: root.tree-nodes;
-                desktop-apps: root.desktop-apps;
-                action-type-options: root.tree-action-type-options;
-                plugin-action-options(t) => { return root.plugin-action-options(t); }
-                duplicate-count: root.duplicate-count;
-                search-query <=> root.chord-search-query;
-                update-key(i, k) => { root.update-key(i, k); }
-                set-type(i, t) => { root.set-type(i, t); }
-                toggle-focus-app(i) => { root.toggle-focus-app(i); }
-                toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
-                toggle-input(i) => { root.toggle-input(i); }
-                toggle-ask(i) => { root.toggle-ask(i); }
-                toggle-terminal(i) => { root.toggle-terminal(i); }
-                update-label(i, l) => { root.update-label(i, l); }
-                update-command(i, c) => { root.update-command(i, c); }
-                update-volume-step(i, s) => { root.update-volume-step(i, s); }
-                select-app(i, n, e, ico, t) => { root.select-app(i, n, e, ico, t); }
-                filter-apps(q) => { root.filter-apps(q); }
-                toggle-expand(i) => { root.toggle-expand(i); }
-                delete-node(i) => { root.delete-node(i); }
-                add-action => { root.add-action(); }
-                add-group => { root.add-group(); }
-                add-child-action(i) => { root.add-child-action(i); }
-                add-child-group(i) => { root.add-child-group(i); }
-                filter-nodes(q) => { root.filter-nodes(q); }
-                expand-all => { root.expand-all(); }
-                collapse-all => { root.collapse-all(); }
-                duplicate-node(i) => { root.duplicate-node(i); }
-                drag-active <=> root.drag-active;
-                drag-src-idx <=> root.drag-src-idx;
-                drag-src-end <=> root.drag-src-end;
-                drop-indicator-y <=> root.drop-indicator-y;
-                drop-indicator-x <=> root.drop-indicator-x;
-                drop-into-idx <=> root.drop-into-idx;
-                drag-move(i, x, y) => { root.drag-move(i, x, y); }
-                drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
-                drag-cancel => { root.drag-cancel(); }
-                sort-tree(m) => { root.sort-tree(m); }
-                open-import-modal => { root.open-import-modal(); }
-                export-all => { root.export-all(); }
-                export-node(i) => { root.export-node(i); }
+            if !root.config-invalid && root.validation-warnings.length > 0 : ValidationWarningsBanner {
+                warnings: root.validation-warnings;
             }
-        }
 
-        // Persistent Footer
-        Rectangle {
-            height: ThemeTokens.divider-width;
-            background: ThemeTokens.border-subtle;
-        }
+            // Active Tab Viewport
+            Rectangle {
+                vertical-stretch: 1;
 
-        HorizontalLayout {
-            spacing: ThemeTokens.space-sm;
-            height: ThemeTokens.control-height-md;
+                if root.active-tab == 0 : AppearanceTab {
+                    width: Math.min(parent.width, 680px);
+                    height: 100%;
+                    x: (parent.width - self.width) / 2;
+                    header-mode <=> root.header-mode;
+                    color-scheme <=> root.color-scheme;
+                    hud-layout <=> root.hud-layout;
+                    corner-radius <=> root.corner-radius;
+                    border-width <=> root.border-width;
+                    window-opacity <=> root.window-opacity;
+                    columns <=> root.columns;
+                    hud-anchor <=> root.hud-anchor;
+                    hud-margin <=> root.hud-margin;
+                    anchor-changed(a) => {
+                        root.hud-anchor = a;
+                    }
+                    scheme-changed(m) => {
+                        root.scheme-changed(m);
+                    }
+                    layout-changed(l) => {
+                        root.layout-changed(l);
+                    }
+                }
+
+                if root.active-tab == 1 : BehaviorTab {
+                    width: Math.min(parent.width, 680px);
+                    height: 100%;
+                    x: (parent.width - self.width) / 2;
+                    cheatsheet-delay-ms <=> root.cheatsheet-delay-ms;
+                    cheatsheet-hidden <=> root.cheatsheet-hidden;
+                    cheatsheet-idle-mode <=> root.cheatsheet-idle-mode;
+                    watchdog-secs <=> root.watchdog-secs;
+                    key-repeat-suppression <=> root.key-repeat-suppression;
+                    auto-close <=> root.auto-close;
+                    fetch-url-favicons <=> root.fetch-url-favicons;
+                    show-app-icons <=> root.show-app-icons;
+                    auto-reload-config <=> root.auto-reload-config;
+                    allow-external-url-triggers <=> root.allow-external-url-triggers;
+                    default-terminal <=> root.default-terminal;
+                    terminal-options: root.behavior-terminal-options;
+                }
+
+                if root.active-tab == 2 : ChordTreeTab {
+                    width: Math.min(parent.width, 1200px);
+                    height: 100%;
+                    x: (parent.width - self.width) / 2;
+                    nodes: root.tree-nodes;
+                    desktop-apps: root.desktop-apps;
+                    action-type-options: root.tree-action-type-options;
+                    plugin-action-options(t) => { return root.plugin-action-options(t); }
+                    duplicate-count: root.duplicate-count;
+                    search-query <=> root.chord-search-query;
+                    update-key(i, k) => { root.update-key(i, k); }
+                    set-type(i, t) => { root.set-type(i, t); }
+                    toggle-focus-app(i) => { root.toggle-focus-app(i); }
+                    toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
+                    toggle-input(i) => { root.toggle-input(i); }
+                    toggle-ask(i) => { root.toggle-ask(i); }
+                    toggle-terminal(i) => { root.toggle-terminal(i); }
+                    update-label(i, l) => { root.update-label(i, l); }
+                    update-command(i, c) => { root.update-command(i, c); }
+                    update-volume-step(i, s) => { root.update-volume-step(i, s); }
+                    select-app(i, n, e, ico, t) => { root.select-app(i, n, e, ico, t); }
+                    filter-apps(q) => { root.filter-apps(q); }
+                    toggle-expand(i) => { root.toggle-expand(i); }
+                    delete-node(i) => { root.delete-node(i); }
+                    add-action => { root.add-action(); }
+                    add-group => { root.add-group(); }
+                    add-child-action(i) => { root.add-child-action(i); }
+                    add-child-group(i) => { root.add-child-group(i); }
+                    filter-nodes(q) => { root.filter-nodes(q); }
+                    expand-all => { root.expand-all(); }
+                    collapse-all => { root.collapse-all(); }
+                    duplicate-node(i) => { root.duplicate-node(i); }
+                    drag-active <=> root.drag-active;
+                    drag-src-idx <=> root.drag-src-idx;
+                    drag-src-end <=> root.drag-src-end;
+                    drop-indicator-y <=> root.drop-indicator-y;
+                    drop-indicator-x <=> root.drop-indicator-x;
+                    drop-into-idx <=> root.drop-into-idx;
+                    drag-move(i, x, y) => { root.drag-move(i, x, y); }
+                    drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
+                    drag-cancel => { root.drag-cancel(); }
+                    sort-tree(m) => { root.sort-tree(m); }
+                    open-import-modal => { root.open-import-modal(); }
+                    export-all => { root.export-all(); }
+                    export-node(i) => { root.export-node(i); }
+                }
+            }
+
+            // Persistent Footer
+            Rectangle {
+                height: ThemeTokens.divider-width;
+                background: ThemeTokens.border-subtle;
+            }
 
             HorizontalLayout {
-                horizontal-stretch: 1;
-                spacing: ThemeTokens.space-xs;
-                alignment: start;
+                spacing: ThemeTokens.space-sm;
+                height: ThemeTokens.control-height-md;
 
-                Rectangle {
-                    width: 7px;
-                    height: 7px;
-                    y: (parent.height - self.height) / 2;
-                    border-radius: 3.5px;
-                    background: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.success;
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: ThemeTokens.space-xs;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3.5px;
+                        background: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.success;
+                    }
+
+                    Text {
+                        text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
+                        color: root.has-unsaved-changes ? ThemeTokens.accent-text : ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                        vertical-alignment: center;
+                    }
                 }
 
-                Text {
-                    text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
-                    color: root.has-unsaved-changes ? ThemeTokens.accent-text : ThemeTokens.text-secondary;
-                    font-size: ThemeTokens.font-sm;
-                    vertical-alignment: center;
+                ActionButton {
+                    label: "Reset";
+                    btn-width: 64px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.reset-config(); }
+                }
+
+                ActionButton {
+                    label: "Edit TOML";
+                    btn-width: 76px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.edit-toml(); }
+                }
+
+                ActionButton {
+                    label: "Save & apply";
+                    variant: "primary";
+                    btn-width: 92px;
+                    btn-height: ThemeTokens.control-height-sm;
+                    clicked => { root.save-and-apply(); }
                 }
             }
-
-            ActionButton {
-                label: "Reset";
-                btn-width: 64px;
-                btn-height: ThemeTokens.control-height-sm;
-                clicked => { root.reset-config(); }
             }
-
-            ActionButton {
-                label: "Edit TOML";
-                btn-width: 76px;
-                btn-height: ThemeTokens.control-height-sm;
-                clicked => { root.edit-toml(); }
-            }
-
-            ActionButton {
-                label: "Save & apply";
-                variant: "primary";
-                btn-width: 92px;
-                btn-height: ThemeTokens.control-height-sm;
-                clicked => { root.save-and-apply(); }
             }
         }
-        }
+    }
+
+    // 8-direction resize handles (disabled when maximized or modal is open)
+    WindowResizeHandles {
+        width: 100%;
+        height: 100%;
+        enabled: root.header-mode == "integrated" && !root.is-maximized && !root.import-modal-open && !root.conflict-modal-open;
+        resize-started(dir) => { root.start-window-resize(dir); }
     }
 
     // Import Chord Snippet Modal Overlay
