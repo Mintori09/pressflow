@@ -10,9 +10,24 @@ pub struct HudItemDto {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HudViewState {
+    pub title: String,
     pub items: Vec<HudItemDto>,
     pub breadcrumbs: Vec<String>,
     pub visible: bool,
+    pub prompt_hint: String,
+    pub error_message: String,
+    pub is_sticky: bool,
+    pub is_repeat_mode: bool,
+    pub repeat_hint: String,
+    pub compact_indicator: bool,
+    pub compact_keys: String,
+    pub compact_label: String,
+    pub is_confirm_mode: bool,
+    pub confirm_label: String,
+    pub confirm_command: String,
+    pub is_input_mode: bool,
+    pub input_prompt: String,
+    pub input_value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,11 +101,20 @@ pub struct PreferencesViewState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UiCommand {
     TriggerChord(String),
-    SelectApp { name: String, exec: String, is_terminal: bool },
+    SelectApp {
+        name: String,
+        exec: String,
+        is_terminal: bool,
+    },
     SavePreferences,
     ReloadConfig,
     CloseHud,
     ClosePreferences,
+    ConfirmAction,
+    CancelAction,
+    SubmitInput(String),
+    CancelInput,
+    OpenPreferences,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
