@@ -40,7 +40,11 @@ lint member="" *args:
 
 # Run all tests
 test *args:
-    cargo nextest run --workspace {{args}}
+    SLINT_EMIT_DEBUG_INFO=1 cargo nextest run --workspace {{args}}
+
+# Run headless Slint UI E2E tests
+test-ui *args:
+    SLINT_EMIT_DEBUG_INFO=1 cargo nextest run -p ui --tests {{args}}
 
 # Run all CI checks locally (format, lint, test)
 ci: fmt-check lint test
