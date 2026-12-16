@@ -1,8 +1,7 @@
 use std::{
     env,
     fmt::Display,
-    fs,
-    io::{self, IsTerminal},
+    fs, io,
     path::{self, Path, PathBuf},
 };
 
@@ -191,7 +190,7 @@ fn validate_action_payload(node_path: &str, command: &str, report: &mut Validate
         let op = parts.next().unwrap_or("");
         let step = parts.next();
         let extra = parts.next();
-        if !VALID_VOLUME_ACTIONS.contains(&op) || extra.is_some() {
+        if !VALID_VOLUME_ACTIONS.contains(&op) || extra.is_some() || (op == "set" && step.is_none()) {
             report.error(
                 node_path,
                 format!("{node_path}: invalid volume action '{arg}'"),
@@ -223,7 +222,7 @@ fn validate_nodes(
     report: &mut ValidateReport,
 ) {
     for (key, node) in nodes {
-        let node_path = format!("{path}.{key:?}");
+        let node_path = format!("{path}.{key}");
         match node {
             ChordNode::Action(action) => {
                 if action.command.trim().is_empty() {
@@ -233,11 +232,29 @@ fn validate_nodes(
                         None,
                     );
                 } else if !VALID_PREFIXES.iter().any(|p| action.command.starts_with(p)) {
-                    report.error(
-                        &node_path,
-                        format!("{node_path}: unknown action prefix in '{}'", action.command),
-                        Some("Use a valid prefix: app:, cmd:, snippet:, key:, wm:, media:, volume:, http://, https://"),
-                    );
+                    let is_plugin_prefix = action
+                        .command
+                        .split_once(':')
+                        .is_some_and(|(prefix, value)| {
+                            !prefix.is_empty()
+                                && !value.trim().is_empty()
+                                && prefix
+                                    .bytes()
+                                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+                        });
+                    if is_plugin_prefix {
+                        report.warning(
+                            &node_path,
+                            format!("{node_path}: non-builtin action prefix in '{}'", action.command),
+                            Some("Ensure a plugin handles this prefix, or use a built-in prefix."),
+                        );
+                    } else {
+                        report.error(
+                            &node_path,
+                            format!("{node_path}: unknown action prefix in '{}'", action.command),
+                            Some("Use a valid prefix: app:, cmd:, snippet:, key:, wm:, media:, volume:, http://, https://"),
+                        );
+                    }
                 }
 
                 validate_action_payload(&node_path, action.command.trim(), report);
@@ -291,80 +308,10 @@ fn validate_nodes(
     }
 }
 
-#[derive(Default)]
-struct Colors {
-    red: &'static str,
-    yellow: &'static str,
-    green: &'static str,
-    cyan: &'static str,
-    bold: &'static str,
-    dim: &'static str,
-    reset: &'static str,
-}
+#[path = "validate_format.rs"]
+mod validate_format;
 
-const ANSI: Colors = Colors {
-    red: "\x1b[1;31m",
-    yellow: "\x1b[1;33m",
-    green: "\x1b[1;32m",
-    cyan: "\x1b[36m",
-    bold: "\x1b[1m",
-    dim: "\x1b[2m",
-    reset: "\x1b[0m",
-};
-
-impl Colors {
-    fn detect() -> Self {
-        if io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
-            ANSI
-        } else {
-            Self::default()
-        }
-    }
-}
-
-fn find_key_span(content: &str, key_path: &str) -> Option<(usize, usize)> {
-    let (target_section, target_key) = key_path.rsplit_once('.')?;
-    let mut current_section = "";
-
-    for (idx, line) in content.lines().enumerate() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        if let Some(section) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            current_section = section.trim();
-            continue;
-        }
-        if current_section == target_section
-            && let Some(eq_pos) = line.find('=')
-            && line[..eq_pos].trim() == target_key
-        {
-            return Some((idx + 1, line.find(target_key)? + 1));
-        }
-    }
-    None
-}
-
-fn print_diagnostic(is_error: bool, diag: &Diagnostic, content: &str, c: &Colors) {
-    let (badge, color) = if is_error {
-        ("×", c.red)
-    } else {
-        ("⚠", c.yellow)
-    };
-
-    let loc = find_key_span(content, &diag.key)
-        .map(|(line_no, col)| format!("{}[{line_no}:{col}]{} ", c.dim, c.reset))
-        .unwrap_or_default();
-
-    eprintln!(
-        "  {color}{badge}{} {loc}{}{}{}",
-        c.reset, c.bold, diag.message, c.reset
-    );
-
-    if let Some(help) = &diag.help {
-        eprintln!("    {}help:{} {}{help}{}", c.cyan, c.reset, c.dim, c.reset);
-    }
-}
+use validate_format::{Colors, print_diagnostic};
 
 impl Config {
     pub fn validate(path: PathBuf) -> Result<Self, ConfigError> {
@@ -450,63 +397,5 @@ impl Config {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn example_config_parses() {
-        let src = include_str!("../../../examples/config.example.toml");
-        let c: Config = toml::from_str(src).unwrap();
-        assert!(validate(&c).errors.is_empty());
-        let keys: Vec<String> = c.keys.keys().map(|k| format!("{k:?}")).collect();
-        assert_eq!(keys.len(), 11, "{keys:?}");
-        match c.keys.values().next().unwrap() {
-            ChordNode::Action(a) => assert!(a.options.focus),
-            _ => panic!("t should be action"),
-        }
-        let ChordNode::Group(m) = c.keys.values().last().unwrap() else {
-            panic!()
-        };
-        assert_eq!(m.label, "Media & Audio");
-        let ChordNode::Group(s) = m
-            .children
-            .values()
-            .find(|n| matches!(n, ChordNode::Group(_)))
-            .unwrap()
-        else {
-            panic!()
-        };
-        assert_eq!(s.label, "Media");
-    }
-
-    #[test]
-    fn terminal_and_focus_option_warnings() {
-        let cfg: Config = toml::from_str(
-            r#"
-            [keys]
-            a = ["app:htop", "Htop", { terminal = true, focus = true }]
-            c = ["cmd:ls", "List", { terminal = true, focus = true }]
-            m = ["media:play_pause", "Play", { terminal = true }]
-            "#,
-        )
-        .unwrap();
-        let report = validate(&cfg);
-        assert!(report.errors.is_empty(), "{:?}", report.errors);
-        assert_eq!(report.warnings.len(), 2, "{:?}", report.warnings);
-    }
-
-    #[test]
-    fn invalid_media_volume_wm_rejected() {
-        let cfg: Config = toml::from_str(
-            r#"
-            [keys]
-            a = ["media:rewind", "Rewind"]
-            b = ["volume:up:abc", "Vol"]
-            c = ["wm:fly_away", "Fly"]
-            "#,
-        )
-        .unwrap();
-        let report = validate(&cfg);
-        assert_eq!(report.errors.len(), 3, "{:?}", report.errors);
-    }
-}
+#[path = "validate_tests.rs"]
+mod tests;
