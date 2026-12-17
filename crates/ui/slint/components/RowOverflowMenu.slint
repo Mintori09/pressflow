@@ -2,6 +2,8 @@ import { ThemeTokens } from "../tokens.slint";
 
 component MenuRowItem inherits Rectangle {
     in property <string> label;
+    in property <bool> checkable: false;
+    in property <bool> checked: false;
     in property <bool> danger: false;
     in property <bool> disabled: false;
     callback clicked();
@@ -16,19 +18,33 @@ component MenuRowItem inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: !root.disabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checkable && root.checked;
 
-    Text {
-        x: ThemeTokens.space-sm;
-        width: parent.width - ThemeTokens.space-sm * 2;
-        height: 100%;
-        text: root.label;
-        color: root.danger
-            ? ThemeTokens.danger
-            : (ta.has-hover && !root.disabled ? ThemeTokens.accent-fg : ThemeTokens.text-primary);
-        font-size: ThemeTokens.font-sm;
-        font-weight: root.danger ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-regular;
-        vertical-alignment: center;
-        overflow: elide;
+    HorizontalLayout {
+        padding-left: ThemeTokens.space-sm;
+        padding-right: ThemeTokens.space-sm;
+        spacing: ThemeTokens.space-xs;
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.danger
+                ? ThemeTokens.danger
+                : (ta.has-hover && !root.disabled ? ThemeTokens.accent-fg : ThemeTokens.text-primary);
+            font-size: ThemeTokens.font-sm;
+            font-weight: root.danger ? ThemeTokens.font-weight-semibold : ThemeTokens.font-weight-regular;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.checkable && root.checked : Text {
+            text: "✓";
+            color: (ta.has-hover && !root.disabled) ? ThemeTokens.accent-fg : ThemeTokens.accent-text;
+            font-size: ThemeTokens.font-sm;
+            font-weight: ThemeTokens.font-weight-bold;
+            vertical-alignment: center;
+        }
     }
 
     ta := TouchArea {
@@ -40,11 +56,16 @@ component MenuRowItem inherits Rectangle {
 
 export component RowOverflowMenu inherits Rectangle {
     in property <bool> is-group: false;
+    in property <string> action-type: "";
+    in property <bool> is-terminal: false;
+    in property <bool> focus-app: false;
     in property <bool> is-input: false;
     in property <bool> is-ask: false;
     in property <bool> is-repeat-mode: false;
     callback add-child-action();
     callback add-child-group();
+    callback toggle-terminal();
+    callback toggle-focus-app();
     callback toggle-input();
     callback toggle-ask();
     callback toggle-repeat-mode();
@@ -131,16 +152,34 @@ export component RowOverflowMenu inherits Rectangle {
                     background: ThemeTokens.border-subtle;
                 }
 
+                if !root.is-group && (root.action-type == "Application" || root.action-type == "Command") : MenuRowItem {
+                    label: "Run in terminal";
+                    checkable: true;
+                    checked: root.is-terminal;
+                    clicked => { root.toggle-terminal(); menu.close(); }
+                }
+                if !root.is-group && root.action-type == "Application" : MenuRowItem {
+                    label: "Focus existing window";
+                    checkable: true;
+                    checked: root.focus-app;
+                    clicked => { root.toggle-focus-app(); menu.close(); }
+                }
                 if !root.is-group : MenuRowItem {
-                    label: root.is-ask ? "Disable ask confirmation" : "Enable ask confirmation";
+                    label: "Ask confirmation";
+                    checkable: true;
+                    checked: root.is-ask;
                     clicked => { root.toggle-ask(); menu.close(); }
                 }
                 if !root.is-group : MenuRowItem {
-                    label: root.is-input ? "Disable input prompt" : "Enable input prompt";
+                    label: "Input prompt";
+                    checkable: true;
+                    checked: root.is-input;
                     clicked => { root.toggle-input(); menu.close(); }
                 }
                 if !root.is-group : MenuRowItem {
-                    label: root.is-repeat-mode ? "Disable repeat mode" : "Enable repeat mode";
+                    label: "Repeat mode";
+                    checkable: true;
+                    checked: root.is-repeat-mode;
                     clicked => { root.toggle-repeat-mode(); menu.close(); }
                 }
                 MenuRowItem {

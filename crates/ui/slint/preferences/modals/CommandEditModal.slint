@@ -1,0 +1,140 @@
+// Command / URL / Snippet edit modal overlay.
+import { ThemeTokens } from "../../tokens.slint";
+import { ActionButton } from "../../components/ActionButton.slint";
+
+export component CommandEditModal inherits Rectangle {
+    in-out property <string> command-text: "";
+    in property <string> modal-title: "Edit Command";
+    in property <string> placeholder-text: "Command...";
+    callback close-modal();
+    callback save-modal(string);
+
+    width: 100%;
+    height: 100%;
+    background: ThemeTokens.scrim;
+    init => { editor.focus(); }
+
+    TouchArea {
+        clicked => { /* trap clicks */ }
+    }
+
+    esc-scope := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-modal();
+                return accept;
+            }
+            if (event.text == Key.Return && event.modifiers.control) {
+                root.save-modal(editor.text);
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: Math.min(560px, parent.width - ThemeTokens.space-xl);
+            height: Math.min(320px, parent.height - ThemeTokens.space-xl);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: ThemeTokens.radius-lg;
+            background: ThemeTokens.bg-primary;
+            border-width: ThemeTokens.border-width;
+            border-color: ThemeTokens.border-subtle;
+
+            VerticalLayout {
+                padding: ThemeTokens.space-lg;
+                spacing: ThemeTokens.space-md;
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+                    Text {
+                        text: root.modal-title;
+                        color: ThemeTokens.text-primary;
+                        font-size: ThemeTokens.font-lg;
+                        font-weight: ThemeTokens.font-weight-bold;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    ActionButton {
+                        label: "×";
+                        accessible-name: "Close edit dialog";
+                        btn-width: ThemeTokens.control-height-sm;
+                        btn-height: ThemeTokens.control-height-sm;
+                        clicked => { root.close-modal(); }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: ThemeTokens.radius-md;
+                    background: ThemeTokens.bg-secondary;
+                    border-width: editor.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                    border-color: editor.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+                    clip: true;
+
+                    if editor.text == "" : Text {
+                        x: ThemeTokens.space-sm;
+                        y: ThemeTokens.space-sm;
+                        text: root.placeholder-text;
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                    }
+
+                    flick := Flickable {
+                        x: ThemeTokens.space-sm;
+                        y: ThemeTokens.space-sm;
+                        width: parent.width - ThemeTokens.space-sm * 2;
+                        height: parent.height - ThemeTokens.space-sm * 2;
+                        content-height: Math.max(self.height, editor.preferred-height + ThemeTokens.space-sm);
+                        interactive: self.content-height > self.height;
+
+                        editor := TextInput {
+                            width: parent.width;
+                            height: Math.max(parent.height, self.preferred-height);
+                            text <=> root.command-text;
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-sm;
+                            single-line: false;
+                            wrap: word-wrap;
+                            accessible-label: root.modal-title;
+                            cursor-position-changed(pos) => {
+                                if (pos.y + flick.content-y < 0px) {
+                                    flick.content-y = -pos.y;
+                                } else if (pos.y + ThemeTokens.font-sm * 1.5 + flick.content-y > flick.height) {
+                                    flick.content-y = flick.height - pos.y - ThemeTokens.font-sm * 1.5;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: ThemeTokens.space-sm;
+
+                    Text {
+                        text: "Ctrl+Enter to save • Esc to cancel";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-xs;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    ActionButton {
+                        label: "Cancel";
+                        btn-width: 80px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.close-modal(); }
+                    }
+
+                    ActionButton {
+                        label: "Save";
+                        variant: "primary";
+                        btn-width: 80px;
+                        btn-height: ThemeTokens.control-height-md;
+                        clicked => { root.save-modal(editor.text); }
+                    }
+                }
+            }
+        }
+    }
+}

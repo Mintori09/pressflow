@@ -198,6 +198,7 @@ export component BehaviorTab inherits Flickable {
                     CustomDropdown {
                         width: 200px;
                         options: root.terminal-options;
+                        current-index: (root.default-terminal == "auto" || root.default-terminal == "") ? 0 : -1;
                         current-value: root.default-terminal == "auto" || root.default-terminal == "" ? "Auto (system default)" : root.default-terminal;
                         selected(val) => {
                             root.default-terminal = val == "Auto (system default)" ? "auto" : val;

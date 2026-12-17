@@ -1,4 +1,4 @@
-import { ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { ThemeTokens } from "../tokens.slint";
 import { TextField } from "TextField.slint";
 
@@ -87,8 +87,8 @@ export component AppPicker inherits Rectangle {
     popup := PopupWindow {
         x: 0px;
         y: root.height + ThemeTokens.space-xs;
-        width: root.width;
-        height: min(max(root.apps.length, 1) * (ThemeTokens.control-height-md + ThemeTokens.space-3xs) + ThemeTokens.control-height-md + ThemeTokens.space-xs * 3, 220px);
+        width: Math.max(root.width, 280px);
+        height: min(max(root.apps.length, 1) * ThemeTokens.control-height-md + ThemeTokens.control-height-md + ThemeTokens.space-xs * 3, 220px);
         close-policy: PopupClosePolicy.close-on-click-outside;
 
         Rectangle {
@@ -100,10 +100,13 @@ export component AppPicker inherits Rectangle {
             popup-fs := FocusScope {
                 init => { search-field.focus-input(); }
                 function ensure-highlighted-visible() {
-                    if (root.highlighted-idx * (ThemeTokens.control-height-md + ThemeTokens.space-3xs) < -sv.content-y) {
-                        sv.content-y = -(root.highlighted-idx * (ThemeTokens.control-height-md + ThemeTokens.space-3xs));
-                    } else if ((root.highlighted-idx + 1) * ThemeTokens.control-height-md + root.highlighted-idx * ThemeTokens.space-3xs > -sv.content-y + sv.visible-height) {
-                        sv.content-y = -((root.highlighted-idx + 1) * ThemeTokens.control-height-md + root.highlighted-idx * ThemeTokens.space-3xs - sv.visible-height);
+                    if (root.apps.length == 0) {
+                        return;
+                    }
+                    if (root.highlighted-idx * ThemeTokens.control-height-md < -lv.content-y) {
+                        lv.content-y = -(root.highlighted-idx * ThemeTokens.control-height-md);
+                    } else if ((root.highlighted-idx + 1) * ThemeTokens.control-height-md > -lv.content-y + lv.visible-height) {
+                        lv.content-y = -((root.highlighted-idx + 1) * ThemeTokens.control-height-md - lv.visible-height);
                     }
                 }
                 function select-highlighted() {
@@ -152,7 +155,7 @@ export component AppPicker inherits Rectangle {
                     accessible-name: "Search applications";
                     edited(val) => {
                         root.highlighted-idx = 0;
-                        sv.content-y = 0px;
+                        lv.content-y = 0px;
                         root.search-changed(val);
                     }
                     accepted => {
@@ -164,22 +167,25 @@ export component AppPicker inherits Rectangle {
                 }
 
                 // Scrollable app list with icons
-                sv := ScrollView {
+                Rectangle {
                     vertical-stretch: 1;
 
-                    VerticalLayout {
-                        spacing: ThemeTokens.space-3xs;
+                    if root.apps.length == 0 : Text {
+                        width: 100%;
+                        height: 100%;
+                        text: "No matching applications";
+                        color: ThemeTokens.text-secondary;
+                        font-size: ThemeTokens.font-sm;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
 
-                        if root.apps.length == 0 : Text {
-                            height: ThemeTokens.control-height-md;
-                            text: "No matching applications";
-                            color: ThemeTokens.text-secondary;
-                            font-size: ThemeTokens.font-sm;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
+                    lv := ListView {
+                        width: 100%;
+                        height: 100%;
+                        visible: root.apps.length > 0;
 
-                        for app[idx] in root.apps : Rectangle {
+                    for app[idx] in root.apps : Rectangle {
                             height: ThemeTokens.control-height-md;
                             border-radius: ThemeTokens.radius-sm;
                             background: (app-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent : transparent;
