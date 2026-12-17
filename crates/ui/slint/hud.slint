@@ -125,7 +125,7 @@ export component HudWindow inherits Window {
         HorizontalLayout {
             alignment: center;
             indicator_card := HudCard {
-                width: root.compact-keys != "" ? Math.min(380px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 40px;
+                width: (root.compact-keys != "" || root.error-message != "" || root.is-repeat-mode) ? Math.min(420px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 40px;
                 height: 30px;
                 has-error: root.has-error;
                 default-border: ThemeTokens.accent;
@@ -135,6 +135,9 @@ export component HudWindow inherits Window {
                     y: (parent.height - self.height) / 2;
                     compact-keys: root.compact-keys;
                     compact-label: root.compact-label;
+                    error-message: root.error-message;
+                    is-repeat-mode: root.is-repeat-mode;
+                    repeat-hint: root.repeat-hint;
                 }
 
                 if root.breadcrumb != "[root]" && root.compact-keys == "" : Rectangle {

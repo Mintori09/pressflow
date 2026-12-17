@@ -1,12 +1,18 @@
 // Compact icon indicator content (shown during cheatsheet delay or hidden mode).
 import { ThemeTokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
 
 export component HudCompactIndicator inherits HorizontalLayout {
     in property <string> compact-keys: "";
     in property <string> compact-label: "";
+    in property <string> error-message: "";
+    in property <bool> is-repeat-mode: false;
+    in property <string> repeat-hint: "";
 
-    padding-left: root.compact-keys != "" ? ThemeTokens.space-md : 0px;
-    padding-right: root.compact-keys != "" ? ThemeTokens.space-md : 0px;
+    property <bool> has-details: root.compact-keys != "" || root.error-message != "" || root.is-repeat-mode;
+
+    padding-left: root.has-details ? ThemeTokens.space-md : 0px;
+    padding-right: root.has-details ? ThemeTokens.space-md : 0px;
     spacing: ThemeTokens.space-sm;
     alignment: center;
 
@@ -23,7 +29,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
             height: ThemeTokens.icon-size-sm;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            source: @image-url("../../../../assets/icons/pressflow.svg");
+            source: Icons.pressflow;
             image-fit: contain;
         }
     }
@@ -53,6 +59,28 @@ export component HudCompactIndicator inherits HorizontalLayout {
     if root.compact-keys != "" : Text {
         text: root.compact-label;
         color: ThemeTokens.text-primary;
+        font-size: ThemeTokens.font-sm;
+        font-weight: ThemeTokens.font-weight-semibold;
+        vertical-alignment: center;
+        min-width: 0px;
+        max-width: 240px;
+        overflow: elide;
+    }
+
+    if root.error-message != "" : Text {
+        text: root.error-message;
+        color: ThemeTokens.danger;
+        font-size: ThemeTokens.font-sm;
+        font-weight: ThemeTokens.font-weight-semibold;
+        vertical-alignment: center;
+        min-width: 0px;
+        max-width: 240px;
+        overflow: elide;
+    }
+
+    if root.error-message == "" && root.is-repeat-mode : Text {
+        text: root.repeat-hint != "" ? root.repeat-hint : "Repeat";
+        color: ThemeTokens.accent-text;
         font-size: ThemeTokens.font-sm;
         font-weight: ThemeTokens.font-weight-semibold;
         vertical-alignment: center;
