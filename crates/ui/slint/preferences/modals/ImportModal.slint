@@ -83,9 +83,10 @@ export component ImportModal inherits Rectangle {
                     CustomDropdown {
                         width: 150px;
                         options: ["Skip duplicates", "Overwrite", "Auto-reassign key"];
-                        current-value: root.import-conflict-index == 1 ? "Overwrite" : (root.import-conflict-index == 2 ? "Auto-reassign key" : "Skip duplicates");
-                        selected(val) => {
-                            root.import-conflict-index = val == "Overwrite" ? 1 : (val == "Auto-reassign key" ? 2 : 0);
+                        current-index: root.import-conflict-index;
+                        current-value: self.options[max(0, min(self.options.length - 1, root.import-conflict-index))];
+                        selected-index(idx) => {
+                            root.import-conflict-index = idx;
                         }
                     }
                 }

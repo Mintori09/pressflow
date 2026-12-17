@@ -1,0 +1,70 @@
+import { ThemeTokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { ActionButton } from "../components/ActionButton.slint";
+
+export component PreferencesFooter inherits VerticalLayout {
+    in property <bool> has-unsaved-changes: false;
+
+    callback reset-config();
+    callback edit-toml();
+    callback save-and-apply();
+
+    spacing: ThemeTokens.space-sm;
+
+    Rectangle {
+        height: ThemeTokens.divider-width;
+        background: ThemeTokens.border-subtle;
+    }
+
+    HorizontalLayout {
+        spacing: ThemeTokens.space-sm;
+        height: ThemeTokens.control-height-md;
+
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: ThemeTokens.space-xs;
+            alignment: start;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.success;
+                }
+            }
+
+            Text {
+                text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
+                color: root.has-unsaved-changes ? ThemeTokens.accent-text : ThemeTokens.text-secondary;
+                font-size: ThemeTokens.font-sm;
+                vertical-alignment: center;
+            }
+        }
+
+        ActionButton {
+            label: "Reset";
+            btn-width: 64px;
+            btn-height: ThemeTokens.control-height-sm;
+            clicked => { root.reset-config(); }
+        }
+
+        ActionButton {
+            label: "Edit TOML";
+            has-icon: true;
+            icon: Icons.file-code;
+            btn-width: 85px;
+            btn-height: ThemeTokens.control-height-sm;
+            clicked => { root.edit-toml(); }
+        }
+
+        ActionButton {
+            label: "Save & apply";
+            variant: "primary";
+            btn-width: 92px;
+            btn-height: ThemeTokens.control-height-sm;
+            clicked => { root.save-and-apply(); }
+        }
+    }
+}

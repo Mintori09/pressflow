@@ -1,0 +1,89 @@
+import { ThemeTokens } from "../tokens.slint";
+import { TooltipState } from "TooltipOverlay.slint";
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> toggleable: false;
+    in property <bool> active: false;
+    in property <bool> disabled: false;
+    in property <string> accessible-name: "";
+    in property <string> tooltip-text: "";
+    in property <length> size: 24px;
+    in property <length> icon-size: 14px;
+    callback clicked();
+
+    width: root.size;
+    height: root.size;
+    border-radius: ThemeTokens.radius-sm;
+    opacity: root.disabled ? ThemeTokens.opacity-disabled : 1.0;
+    background: root.toggleable && root.active
+        ? (ta.has-hover && !root.disabled ? ThemeTokens.accent-subtle-strong : ThemeTokens.accent-subtle)
+        : (ta.pressed && !root.disabled ? ThemeTokens.bg-control-pressed : (ta.has-hover && !root.disabled ? ThemeTokens.bg-control-hover : transparent));
+    border-width: fs.has-focus ? ThemeTokens.focus-ring-width : (root.toggleable && root.active ? ThemeTokens.border-width : 0px);
+    border-color: fs.has-focus ? ThemeTokens.focus-ring : (root.toggleable && root.active ? ThemeTokens.accent-border-subtle : transparent);
+    animate background { duration: ThemeTokens.duration-normal; }
+
+    accessible-role: button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.tooltip-text;
+    accessible-enabled: !root.disabled;
+    accessible-checkable: root.toggleable;
+    accessible-checked: root.toggleable && root.active;
+
+    fs := FocusScope {
+        enabled: !root.disabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Image {
+        width: root.icon-size;
+        height: root.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        image-fit: contain;
+        opacity: (root.toggleable && !root.active && !ta.has-hover) ? ThemeTokens.opacity-icon-inactive : 1.0;
+        colorize: (root.toggleable && root.active)
+            ? ThemeTokens.accent-text
+            : (ta.has-hover ? ThemeTokens.text-primary : ThemeTokens.text-secondary);
+    }
+
+    property <int> hover-token: 0;
+
+    function update-tooltip(show: bool) {
+        if (root.tooltip-text != "") {
+            root.hover-token = TooltipState.set-hover(
+                show,
+                root.tooltip-text,
+                root.absolute-position.x + root.width / 2,
+                root.absolute-position.y + root.height + 4px,
+                root.height,
+                root.hover-token
+            );
+        }
+    }
+
+    changed disabled => {
+        if (self.disabled) {
+            root.update-tooltip(false);
+        }
+    }
+
+    ta := TouchArea {
+        enabled: !root.disabled;
+        mouse-cursor: root.disabled ? default : pointer;
+        clicked => {
+            root.update-tooltip(false);
+            root.clicked();
+        }
+        changed has-hover => {
+            root.update-tooltip(self.has-hover);
+        }
+    }
+}
