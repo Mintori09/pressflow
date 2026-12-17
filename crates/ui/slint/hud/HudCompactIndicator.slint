@@ -1,5 +1,6 @@
 // Compact icon indicator content (shown during cheatsheet delay or hidden mode).
 import { ThemeTokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
 
 export component HudCompactIndicator inherits HorizontalLayout {
     in property <string> compact-keys: "";
@@ -23,7 +24,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
             height: ThemeTokens.icon-size-sm;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            source: @image-url("../../../../assets/icons/pressflow.svg");
+            source: Icons.pressflow;
             image-fit: contain;
         }
     }

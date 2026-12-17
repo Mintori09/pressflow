@@ -1,4 +1,5 @@
 import { ThemeTokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
 import { SegmentedControl } from "SegmentedControl.slint";
 
 component WindowControlButton inherits Rectangle {
@@ -217,7 +218,7 @@ export component WindowTitleBar inherits Rectangle {
             Image {
                 width: ThemeTokens.icon-size-sm;
                 height: ThemeTokens.icon-size-sm;
-                source: @image-url("../../../../assets/icons/pressflow.svg");
+                source: Icons.pressflow;
                 image-fit: contain;
             }
         }
