@@ -1,0 +1,34 @@
+export global KeyMapUtils {
+    pure public function is-modifier-key(k: string) -> bool {
+        return k == Key.Control || k == Key.ControlR || k == Key.Shift || k == Key.ShiftR
+            || k == Key.Alt || k == Key.AltGr || k == Key.Meta || k == Key.MetaR
+            || k == Key.CapsLock || k == "";
+    }
+
+    pure public function map-common-key-name(key: string) -> string {
+        return (key == Key.Tab || key == Key.Backtab) ? "Tab" :
+               (key == Key.Space || key == " ") ? "Space" :
+               key == Key.Home ? "Home" :
+               key == Key.End ? "End" :
+               key == Key.PageUp ? "PageUp" :
+               key == Key.PageDown ? "PageDown" :
+               key == Key.Insert ? "Insert" :
+               key == Key.UpArrow ? "Up" :
+               key == Key.DownArrow ? "Down" :
+               key == Key.LeftArrow ? "Left" :
+               key == Key.RightArrow ? "Right" :
+               key == Key.F1 ? "F1" : key == Key.F2 ? "F2" :
+               key == Key.F3 ? "F3" : key == Key.F4 ? "F4" :
+               key == Key.F5 ? "F5" : key == Key.F6 ? "F6" :
+               key == Key.F7 ? "F7" : key == Key.F8 ? "F8" :
+               key == Key.F9 ? "F9" : key == Key.F10 ? "F10" :
+               key == Key.F11 ? "F11" : key == Key.F12 ? "F12" :
+               key == Key.F13 ? "F13" : key == Key.F14 ? "F14" :
+               key == Key.F15 ? "F15" : key == Key.F16 ? "F16" :
+               key == Key.F17 ? "F17" : key == Key.F18 ? "F18" :
+               key == Key.F19 ? "F19" : key == Key.F20 ? "F20" :
+               key == Key.F21 ? "F21" : key == Key.F22 ? "F22" :
+               key == Key.F23 ? "F23" : key == Key.F24 ? "F24" :
+               key;
+    }
+}

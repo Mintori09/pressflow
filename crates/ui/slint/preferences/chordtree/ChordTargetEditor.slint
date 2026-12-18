@@ -1,0 +1,283 @@
+import { ThemeTokens } from "../../tokens.slint";
+import { Icons } from "../../icons.slint";
+import { IconButton } from "../../components/IconButton.slint";
+import { CustomDropdown } from "../../components/CustomDropdown.slint";
+import { AppPicker, DesktopAppItem } from "../../components/AppPicker.slint";
+import { KeyMapUtils } from "KeyMapUtils.slint";
+
+export component ChordTargetEditor inherits Rectangle {
+    in property <int> idx;
+    in property <bool> is-group;
+    in property <int> child-count;
+    in property <string> action-type;
+    in property <string> node-label;
+    in property <string> command;
+    in property <image> icon;
+    in property <string> volume-step;
+    in property <bool> is-builtin-type;
+    in property <[string]> plugin-options;
+    in property <[DesktopAppItem]> desktop-apps;
+    in-out property <int> recording-key-idx;
+
+    callback filter-apps(string);
+    callback select-app(int, string, string, image, bool);
+    callback update-command(int, string);
+    callback update-volume-step(int, string);
+    callback open-command-edit-modal(int, string, string);
+
+    height: 100%;
+
+    if root.is-group : Rectangle {
+        width: 100%;
+        height: 100%;
+        Text {
+            x: ThemeTokens.space-sm;
+            width: parent.width - ThemeTokens.space-sm * 2;
+            height: 100%;
+            text: root.child-count + " items";
+            color: ThemeTokens.text-secondary;
+            font-size: ThemeTokens.font-sm;
+            vertical-alignment: center;
+        }
+    }
+
+    if !root.is-group && root.action-type == "Application" : AppPicker {
+        width: 100%;
+        height: 100%;
+        apps: root.desktop-apps;
+        current-value: root.node-label != "" ? root.node-label : root.command;
+        current-icon: root.icon;
+        search-changed(q) => { root.filter-apps(q); }
+        selected(name, exec, ico, is-term) => { root.select-app(root.idx, name, exec, ico, is-term); }
+    }
+
+    if !root.is-group && root.action-type == "Media" : CustomDropdown {
+        width: 100%;
+        height: 100%;
+        options: ["play_pause", "play", "pause", "next", "previous", "stop", "mute"];
+        current-index: root.command == "play" ? 1 : (root.command == "pause" ? 2 : (root.command == "next" ? 3 : (root.command == "previous" ? 4 : (root.command == "stop" ? 5 : (root.command == "mute" ? 6 : 0)))));
+        current-value: root.command != "" ? root.command : "play_pause";
+        selected(val) => { root.update-command(root.idx, val); }
+    }
+
+    if !root.is-group && root.action-type == "Volume" : HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: ThemeTokens.space-2xs;
+
+        CustomDropdown {
+            horizontal-stretch: 1;
+            options: ["up", "down", "toggle_mute", "mute", "unmute", "set"];
+            current-index: root.command == "up" ? 0 : (root.command == "down" ? 1 : (root.command == "mute" ? 3 : (root.command == "unmute" ? 4 : (root.command == "set" ? 5 : 2))));
+            current-value: root.command != "" ? root.command : "toggle_mute";
+            selected(val) => { root.update-command(root.idx, val); }
+        }
+
+        if root.command == "up" || root.command == "down" || root.command == "set" : Rectangle {
+            width: 48px;
+            border-radius: ThemeTokens.radius-sm;
+            background: ThemeTokens.bg-primary;
+            border-width: vol-step.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: vol-step.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+            vol-step := TextInput {
+                x: ThemeTokens.space-3xs;
+                width: parent.width - ThemeTokens.space-2xs;
+                height: 100%;
+                accessible-label: "Volume step percent";
+                property <string> synced-vol-step: root.volume-step;
+                changed synced-vol-step => {
+                    if (!self.has-focus) {
+                        self.text = self.synced-vol-step;
+                    }
+                }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        self.text = self.synced-vol-step;
+                    }
+                }
+                init => { self.text = root.volume-step; }
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-sm;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                single-line: true;
+                edited => { root.update-volume-step(root.idx, self.text); }
+            }
+        }
+    }
+
+    if !root.is-group && root.action-type == "WM" : CustomDropdown {
+        width: 100%;
+        height: 100%;
+        options: [
+            "focus_left", "focus_right", "focus_up", "focus_down",
+            "move_left", "move_right", "move_up", "move_down",
+            "resize_grow_width", "resize_shrink_width", "resize_grow_height", "resize_shrink_height",
+            "toggle_floating", "toggle_fullscreen",
+            "move_next_desktop", "move_prev_desktop", "move_last_desktop", "move_to_desktop",
+            "move_next_desktop_silent", "move_prev_desktop_silent", "move_to_desktop_silent",
+            "switch_next_desktop", "switch_prev_desktop", "switch_last_desktop", "switch_to_desktop",
+            "move_next_monitor", "move_prev_monitor"
+        ];
+        current-value: root.command != "" ? root.command : "focus_left";
+        selected(val) => { root.update-command(root.idx, val); }
+    }
+
+    if !root.is-group && !root.is-builtin-type && root.plugin-options.length > 0 : CustomDropdown {
+        width: 100%;
+        height: 100%;
+        options: root.plugin-options;
+        current-value: root.command;
+        selected(val) => { root.update-command(root.idx, val); }
+    }
+
+    if !root.is-group && (root.action-type == "Command" || root.action-type == "URL" || root.action-type == "Key" || root.action-type == "Snippet" || (!root.is-builtin-type && root.plugin-options.length == 0)) : Rectangle {
+        width: 100%;
+        height: 100%;
+        min-width: 0px;
+        clip: true;
+        border-radius: ThemeTokens.radius-sm;
+        background: ThemeTokens.bg-primary;
+        border-width: cmd-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+        border-color: cmd-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+
+        HorizontalLayout {
+            padding-left: ThemeTokens.space-sm;
+            padding-right: root.action-type == "Key" ? ThemeTokens.space-3xs : ThemeTokens.space-sm;
+            spacing: ThemeTokens.space-xs;
+
+            cmd-scroll := Flickable {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                height: 100%;
+                interactive: false;
+                content-width: max(self.width, cmd-input.preferred-width);
+                content-height: self.height;
+
+                if cmd-input.text == "" : Text {
+                    width: cmd-scroll.width;
+                    height: 100%;
+                    text: root.action-type == "URL" ? "https://..." :
+                          root.action-type == "Key" ? "Ctrl+Shift+B" :
+                          root.action-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
+                    color: ThemeTokens.text-secondary;
+                    font-size: ThemeTokens.font-sm;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                cmd-input := TextInput {
+                    accessible-label: "Command";
+                    property <string> synced-command: root.command;
+                    changed synced-command => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-command;
+                        }
+                    }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            self.text = self.synced-command;
+                            cmd-scroll.content-x = 0px;
+                        }
+                    }
+                    init => { self.text = root.command; }
+                    color: ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-sm;
+                    vertical-alignment: center;
+                    single-line: true;
+                    width: max(cmd-scroll.width, self.preferred-width);
+                    height: 100%;
+                    cursor-position-changed(cursor-position) => {
+                        if (cursor-position.x + cmd-scroll.content-x < 0px) {
+                            cmd-scroll.content-x = -cursor-position.x;
+                        } else if (cursor-position.x + cmd-scroll.content-x > cmd-scroll.width - 4px) {
+                            cmd-scroll.content-x = cmd-scroll.width - 4px - cursor-position.x;
+                        }
+                    }
+                    edited => {
+                        root.update-command(root.idx, self.text);
+                    }
+                }
+            }
+
+            if root.action-type == "Key" : Rectangle {
+                width: 54px;
+                height: parent.height - ThemeTokens.space-2xs;
+                y: (parent.height - self.height) / 2;
+                border-radius: ThemeTokens.radius-sm;
+                background: root.recording-key-idx == root.idx ? ThemeTokens.accent : (rec-ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-secondary);
+                border-width: rec-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+                border-color: rec-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
+                accessible-role: button;
+                accessible-label: root.recording-key-idx == root.idx ? "Press shortcut keys" : "Record key combo";
+
+                rec-fs := FocusScope {
+                    focus-changed-event => {
+                        if (!self.has-focus && root.recording-key-idx == root.idx) {
+                            root.recording-key-idx = -1;
+                        }
+                    }
+                    key-pressed(event) => {
+                        if (root.recording-key-idx != root.idx) {
+                            if (event.text == Key.Return || event.text == Key.Space) {
+                                root.recording-key-idx = root.idx;
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        if (KeyMapUtils.is-modifier-key(event.text)) {
+                            return accept;
+                        }
+                        if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
+                            root.recording-key-idx = -1;
+                            return accept;
+                        }
+                        root.update-command(root.idx,
+                            (event.modifiers.control ? "Ctrl+" : "") +
+                            (event.modifiers.alt ? "Alt+" : "") +
+                            (event.modifiers.shift || event.text == Key.Backtab ? "Shift+" : "") +
+                            (event.modifiers.meta ? "Super+" : "") +
+                            (event.text == Key.Return ? "Return" :
+                             event.text == Key.Backspace ? "BackSpace" :
+                             event.text == Key.Delete ? "Delete" :
+                             event.text == Key.Escape ? "Escape" :
+                             KeyMapUtils.map-common-key-name(event.text))
+                        );
+                        root.recording-key-idx = -1;
+                        return accept;
+                    }
+                }
+
+                Text {
+                    text: root.recording-key-idx == root.idx ? "Press..." : "Record";
+                    color: root.recording-key-idx == root.idx ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                    font-size: ThemeTokens.font-xs;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                rec-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.recording-key-idx = root.idx;
+                        rec-fs.focus();
+                    }
+                }
+            }
+
+            if root.action-type == "Command" || root.action-type == "URL" || root.action-type == "Snippet" : IconButton {
+                icon: Icons.pencil;
+                size: 24px;
+                icon-size: 13px;
+                y: (parent.height - self.height) / 2;
+                accessible-name: "Open command editor";
+                tooltip-text: root.action-type == "URL" ? "Edit URL in popup" :
+                              root.action-type == "Snippet" ? "Edit snippet in popup" : "Edit command in popup";
+                clicked => {
+                    root.open-command-edit-modal(root.idx, root.action-type, root.command);
+                }
+            }
+        }
+    }
+}

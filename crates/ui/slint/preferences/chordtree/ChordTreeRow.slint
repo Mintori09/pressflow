@@ -1,131 +1,36 @@
 // A single editable chord tree row (key, type, label, target, overflow menu).
 import { ThemeTokens } from "../../tokens.slint";
+import { Icons } from "../../icons.slint";
 import { CustomDropdown } from "../../components/CustomDropdown.slint";
 import { AppPicker, DesktopAppItem } from "../../components/AppPicker.slint";
-import { SegmentedControl } from "../../components/SegmentedControl.slint";
+import { IconButton } from "../../components/IconButton.slint";
+import { ChordKeycapCell } from "ChordKeycapCell.slint";
+import { ChordTargetEditor } from "ChordTargetEditor.slint";
 import { RowOverflowMenu } from "../../components/RowOverflowMenu.slint";
+import { TooltipState } from "../../components/TooltipOverlay.slint";
 import { TreeNodeItem } from "TreeNodeItem.slint";
-
-component TerminalToggle inherits Rectangle {
-    in property <bool> active: false;
-    callback clicked();
-
-    width: 56px;
-    height: ThemeTokens.control-height-md;
-    border-radius: ThemeTokens.radius-sm;
-    background: root.active ? ThemeTokens.accent-subtle : ThemeTokens.bg-primary;
-    border-width: ThemeTokens.border-width;
-    border-color: root.active ? ThemeTokens.accent-border-subtle : ThemeTokens.border-subtle;
-    accessible-role: button;
-    accessible-label: root.active ? "Disable terminal launch" : "Enable terminal launch";
-
-    Text {
-        text: "Term";
-        color: root.active ? ThemeTokens.accent : ThemeTokens.text-secondary;
-        font-size: ThemeTokens.font-sm;
-        font-weight: ThemeTokens.font-weight-semibold;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component FlagChip inherits Rectangle {
-    in property <string> label;
-    in property <string> accessible-name;
-    callback clicked();
-
-    height: ThemeTokens.control-height-md;
-    border-radius: ThemeTokens.radius-sm;
-    background: ThemeTokens.accent-subtle;
-    border-width: ThemeTokens.border-width;
-    border-color: ThemeTokens.accent-border-subtle;
-    accessible-role: button;
-    accessible-label: root.accessible-name;
-
-    HorizontalLayout {
-        padding-left: ThemeTokens.space-sm;
-        padding-right: ThemeTokens.space-sm;
-        spacing: ThemeTokens.space-xs;
-
-        Text {
-            text: root.label;
-            color: ThemeTokens.accent-text;
-            font-size: ThemeTokens.font-sm;
-            font-weight: ThemeTokens.font-weight-semibold;
-            vertical-alignment: center;
-        }
-        Text {
-            text: "×";
-            color: ThemeTokens.accent-text;
-            font-size: ThemeTokens.font-sm;
-            font-weight: ThemeTokens.font-weight-bold;
-            vertical-alignment: center;
-        }
-    }
-
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
 
 export component ChordTreeRow inherits Rectangle {
     in property <length> col-key-width: 112px;
     property <int> visual-indent: Math.min(node.indent, 3);
     in property <length> col-type-width: 100px;
     in property <length> col-label-width: 140px;
-    pure function is-modifier-key(k: string) -> bool {
-        return k == Key.Control || k == Key.ControlR || k == Key.Shift || k == Key.ShiftR
-            || k == Key.Alt || k == Key.AltGr || k == Key.Meta || k == Key.MetaR
-            || k == Key.CapsLock || k == "";
-    }
-
-    function update-drag-pointer(abs-x: length, abs-y: length, mx: length, my: length) {
-        root.drag-pointer-x = abs-x + mx - root.layout-origin-x;
-        root.drag-pointer-y = abs-y + my - root.layout-origin-y;
-    }
-    pure function map-common-key-name(key: string) -> string {
-        return (key == Key.Tab || key == Key.Backtab) ? "Tab" :
-               (key == Key.Space || key == " ") ? "Space" :
-               key == Key.Home ? "Home" :
-               key == Key.End ? "End" :
-               key == Key.PageUp ? "PageUp" :
-               key == Key.PageDown ? "PageDown" :
-               key == Key.Insert ? "Insert" :
-               key == Key.UpArrow ? "Up" :
-               key == Key.DownArrow ? "Down" :
-               key == Key.LeftArrow ? "Left" :
-               key == Key.RightArrow ? "Right" :
-               key == Key.F1 ? "F1" : key == Key.F2 ? "F2" :
-               key == Key.F3 ? "F3" : key == Key.F4 ? "F4" :
-               key == Key.F5 ? "F5" : key == Key.F6 ? "F6" :
-               key == Key.F7 ? "F7" : key == Key.F8 ? "F8" :
-               key == Key.F9 ? "F9" : key == Key.F10 ? "F10" :
-               key == Key.F11 ? "F11" : key == Key.F12 ? "F12" :
-               key == Key.F13 ? "F13" : key == Key.F14 ? "F14" :
-               key == Key.F15 ? "F15" : key == Key.F16 ? "F16" :
-               key == Key.F17 ? "F17" : key == Key.F18 ? "F18" :
-               key == Key.F19 ? "F19" : key == Key.F20 ? "F20" :
-               key == Key.F21 ? "F21" : key == Key.F22 ? "F22" :
-               key == Key.F23 ? "F23" : key == Key.F24 ? "F24" :
-               key;
-    }
 
     in property <TreeNodeItem> node;
     in property <int> idx: 0;
     in property <[DesktopAppItem]> desktop-apps: [];
     in property <[string]> action-type-options: [];
     pure callback plugin-action-options(string) -> [string];
+    callback open-command-edit-modal(int, string, string);
     in property <string> search-query: "";
     in property <int> drag-src-end: -1;
     in property <int> drop-into-idx: -1;
-    in property <length> layout-origin-x: 0px;
-    in property <length> layout-origin-y: 0px;
+    in property <length> flick-origin-x: 0px;
+    in property <length> flick-origin-y: 0px;
+    in property <length> flick-content-y: 0px;
+    in property <length> flick-content-height: 0px;
+    in-out property <bool> drag-pending: false;
+    in-out property <length> drag-viewport-y: 0px;
     property <bool> is-builtin-type: node.action-type == "Application" || node.action-type == "Command"
         || node.action-type == "WM" || node.action-type == "URL" || node.action-type == "Media"
         || node.action-type == "Volume" || node.action-type == "Key" || node.action-type == "Snippet";
@@ -159,15 +64,42 @@ export component ChordTreeRow inherits Rectangle {
     callback drag-move(int, length, length);
     callback drag-drop(int, length, length);
     callback drag-cancel();
+    callback reset-drag-state();
+    in-out property <int> drag-target-idx: -1;
 
-    height: (node.visible && node.matches-filter) ? (node.is-group-footer ? (!root.drag-active ? ThemeTokens.control-height-md : 0px) : ThemeTokens.row-height) : 0px;
-    visible: node.visible && node.matches-filter && (!node.is-group-footer || !root.drag-active);
+    changed drag-pointer-y => {
+        if root.drag-active && root.visible
+            && root.drag-pointer-y >= root.y && root.drag-pointer-y < root.y + root.height
+        {
+            root.drag-target-idx = node.is-group-footer ? -1 : idx;
+        }
+    }
+
+    property <bool> keycap-listening: false;
+    property <bool> keycap-manual-editing: false;
+
+    changed search-query => {
+        root.keycap-manual-editing = false;
+        root.keycap-listening = false;
+    }
+
+    changed drag-active => {
+        if (root.drag-active) {
+            root.keycap-manual-editing = false;
+            root.keycap-listening = false;
+        }
+    }
+
+    property <bool> is-drag-source: root.drag-active && (root.drag-src-end > root.drag-src-idx ? (idx >= root.drag-src-idx && idx < root.drag-src-end) : idx == root.drag-src-idx);
+
+    height: (node.visible && node.matches-filter) ? (node.is-group-footer ? ThemeTokens.control-height-md : ThemeTokens.row-height) : 0px;
+    visible: node.visible && node.matches-filter;
     clip: true;
     border-radius: ThemeTokens.radius-sm;
     background: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.accent-subtle : transparent;
     border-width: (root.drag-active && root.drop-into-idx == idx) ? ThemeTokens.focus-ring-width : 0px;
     border-color: ThemeTokens.accent-text;
-    opacity: (root.drag-active && idx >= root.drag-src-idx && idx < root.drag-src-end) ? ThemeTokens.opacity-disabled : 1.0;
+    opacity: root.is-drag-source ? ThemeTokens.opacity-disabled : 1.0;
 
     if node.is-group-footer : HorizontalLayout {
         width: 100%;
@@ -175,6 +107,7 @@ export component ChordTreeRow inherits Rectangle {
         padding-left: root.visual-indent * 20px;
         spacing: ThemeTokens.space-sm;
         alignment: start;
+        opacity: root.drag-active ? 0.0 : 1.0;
 
         Rectangle {
             width: 2px;
@@ -201,7 +134,8 @@ export component ChordTreeRow inherits Rectangle {
             }
 
             add-act-ta := TouchArea {
-                mouse-cursor: pointer;
+                enabled: !root.drag-active;
+                mouse-cursor: !root.drag-active ? pointer : default;
                 clicked => { root.add-child-action(node.footer-group-idx); }
             }
         }
@@ -223,7 +157,8 @@ export component ChordTreeRow inherits Rectangle {
             }
 
             add-grp-ta := TouchArea {
-                mouse-cursor: pointer;
+                enabled: !root.drag-active;
+                mouse-cursor: !root.drag-active ? pointer : default;
                 clicked => { root.add-child-group(node.footer-group-idx); }
             }
         }
@@ -236,214 +171,36 @@ export component ChordTreeRow inherits Rectangle {
         spacing: ThemeTokens.space-2xs;
 
         // Column 1: Key Column (Indent + Drag Handle + Keycap)
-        Rectangle {
+        ChordKeycapCell {
             width: root.col-key-width;
-            height: 100%;
-            clip: true;
-
-            HorizontalLayout {
-                width: 100%;
-                height: 100%;
-                spacing: ThemeTokens.space-2xs;
-
-                if root.visual-indent > 0 : Rectangle {
-                    width: root.visual-indent * 20px - ThemeTokens.space-2xs;
-                    height: 100%;
-                    Rectangle {
-                        x: (root.visual-indent - 1) * 20px + 14px;
-                        width: ThemeTokens.divider-width;
-                        height: 100%;
-                        background: ThemeTokens.border-subtle;
-                    }
-                }
-
-                // Drag handle (hold and drag to reorder or nest)
-                drag-handle := Rectangle {
-                    width: ThemeTokens.icon-size-sm;
-                    height: ThemeTokens.control-height-md;
-                    border-radius: ThemeTokens.radius-sm;
-                    opacity: root.search-query == "" ? 1.0 : ThemeTokens.opacity-disabled;
-                    background: (handle-ta.has-hover && root.search-query == "") || (root.drag-active && root.drag-src-idx == idx)
-                        ? ThemeTokens.bg-secondary
-                        : transparent;
-                    accessible-role: button;
-                    accessible-label: "Drag to reorder";
-                    accessible-enabled: root.search-query == "";
-
-                    // 2x3 grip dots
-                    for row_dot in [0, 1, 2] : Rectangle {
-                        x: 5px;
-                        y: 9px + row_dot * 4px;
-                        width: ThemeTokens.space-3xs;
-                        height: ThemeTokens.space-3xs;
-                        border-radius: self.height / 2;
-                        background: ThemeTokens.text-secondary;
-                    }
-                    for row_dot in [0, 1, 2] : Rectangle {
-                        x: 9px;
-                        y: 9px + row_dot * 4px;
-                        width: ThemeTokens.space-3xs;
-                        height: ThemeTokens.space-3xs;
-                        border-radius: self.height / 2;
-                        background: ThemeTokens.text-secondary;
-                    }
-
-                    handle-ta := TouchArea {
-                        enabled: root.search-query == "";
-                        mouse-cursor: !self.enabled ? default : (root.drag-active && root.drag-src-idx == idx ? grabbing : grab);
-                        pointer-event(ev) => {
-                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
-                                root.drag-src-idx = idx;
-                                root.drag-active = true;
-                                root.drag-preview-key = (node.key == " " || node.key == "<Space>") ? "␣" : node.key;
-                                root.drag-preview-label = node.label;
-                                root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
-                                root.drag-move(idx, root.drag-pointer-x, root.drag-pointer-y);
-                            } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) {
-                                if (root.drag-active) {
-                                    root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
-                                    root.drag-active = false;
-                                    root.drag-drop(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
-                                }
-                            } else if (ev.kind == PointerEventKind.cancel) {
-                                root.drag-active = false;
-                                root.drag-src-idx = -1;
-                                root.drag-cancel();
-                            }
-                        }
-                        moved => {
-                            if (root.drag-active) {
-                                root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
-                                root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
-                            }
-                        }
-                    }
-                }
-
-                // [Key] inline key-listener + right-click manual notation input
-                keycap := Rectangle {
-                    property <bool> listening: false;
-                    property <bool> manual-editing: false;
-                    width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + ThemeTokens.space-md);
-                    border-radius: ThemeTokens.radius-sm;
-                    background: node.has-duplicate-key ? ThemeTokens.danger-subtle : (listening || manual-editing ? ThemeTokens.accent-subtle : ThemeTokens.keycap-bg);
-                    border-width: listening || manual-editing ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                    border-color: node.has-duplicate-key ? ThemeTokens.danger : (listening || manual-editing ? ThemeTokens.focus-ring : ThemeTokens.border-subtle);
-                    accessible-role: button;
-                    accessible-label: "Left-click to record, right-click to type notation. Chord key " + ((node.key == " " || node.key == "<Space>") ? "Space" : node.key);
-
-                    key-text := Text {
-                        visible: !keycap.manual-editing;
-                        text: keycap.listening ? "..." : ((node.key == " " || node.key == "<Space>") ? "␣" : node.key);
-                        color: keycap.listening ? ThemeTokens.accent-text : ThemeTokens.keycap-fg;
-                        font-size: ThemeTokens.font-md;
-                        font-weight: ThemeTokens.font-weight-bold;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-
-                    TouchArea {
-                        enabled: !keycap.manual-editing;
-                        mouse-cursor: pointer;
-                        clicked => {
-                            keycap.listening = true;
-                            fs.focus();
-                        }
-                        pointer-event(ev) => {
-                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
-                                keycap.listening = false;
-                                keycap.manual-editing = true;
-                            }
-                        }
-                    }
-
-                    if keycap.manual-editing : key-manual-input := TextInput {
-                        accessible-label: "Key";
-                        width: parent.width - ThemeTokens.space-sm;
-                        height: 100%;
-                        x: ThemeTokens.space-xs;
-                        text: node.key;
-                        color: ThemeTokens.text-primary;
-                        font-size: ThemeTokens.font-sm;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        single-line: true;
-                        init => {
-                            self.focus();
-                        }
-                        changed has-focus => {
-                            if (!self.has-focus) {
-                                if (keycap.manual-editing) {
-                                    root.update-key(idx, self.text);
-                                    keycap.manual-editing = false;
-                                }
-                            }
-                        }
-                        accepted => {
-                            root.update-key(idx, self.text);
-                            keycap.manual-editing = false;
-                        }
-                        key-pressed(ev) => {
-                            if (ev.text == Key.Escape) {
-                                keycap.manual-editing = false;
-                                return accept;
-                            }
-                            return reject;
-                        }
-                    }
-
-                    fs := FocusScope {
-                        focus-changed-event => {
-                            if (!self.has-focus) {
-                                keycap.listening = false;
-                            }
-                        }
-                        key-pressed(event) => {
-                            if (keycap.listening) {
-                                if (root.is-modifier-key(event.text)) {
-                                    return accept;
-                                }
-                                if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
-                                    keycap.listening = false;
-                                    return accept;
-                                }
-                                if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta ||
-                                    event.text == Key.Return || event.text == Key.Tab || event.text == Key.Backtab || event.text == Key.Backspace || event.text == Key.Delete ||
-                                    event.text == Key.Escape || event.text == Key.Space || event.text == " " ||
-                                    event.text == Key.Home || event.text == Key.End || event.text == Key.PageUp || event.text == Key.PageDown || event.text == Key.Insert ||
-                                    event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.LeftArrow || event.text == Key.RightArrow ||
-                                    event.text == Key.F1 || event.text == Key.F2 || event.text == Key.F3 || event.text == Key.F4 ||
-                                    event.text == Key.F5 || event.text == Key.F6 || event.text == Key.F7 || event.text == Key.F8 ||
-                                    event.text == Key.F9 || event.text == Key.F10 || event.text == Key.F11 || event.text == Key.F12 ||
-                                    event.text == Key.F13 || event.text == Key.F14 || event.text == Key.F15 || event.text == Key.F16 ||
-                                    event.text == Key.F17 || event.text == Key.F18 || event.text == Key.F19 || event.text == Key.F20 ||
-                                    event.text == Key.F21 || event.text == Key.F22 || event.text == Key.F23 || event.text == Key.F24) {
-                                    root.update-key(idx,
-                                        "<" +
-                                        (event.modifiers.control ? "C-" : "") +
-                                        (event.modifiers.alt ? "A-" : "") +
-                                        ((event.modifiers.shift || event.text == Key.Backtab) ? "S-" : "") +
-                                        (event.modifiers.meta ? "D-" : "") +
-                                        (event.text == Key.Return ? "CR" :
-                                         event.text == Key.Backspace ? "BS" :
-                                         event.text == Key.Delete ? "Del" :
-                                         event.text == Key.Escape ? "Esc" :
-                                         root.map-common-key-name(event.text)) + ">"
-                                    );
-                                } else {
-                                    root.update-key(idx, event.text);
-                                }
-                                keycap.listening = false;
-                                return accept;
-                            } else if (event.text == Key.Return || event.text == Key.Space) {
-                                keycap.listening = true;
-                                return accept;
-                            }
-                            return reject;
-                        }
-                    }
-                }
-            }
+            idx: root.idx;
+            node-key: root.node.key;
+            node-label: root.node.label;
+            has-duplicate-key: root.node.has-duplicate-key;
+            visual-indent: root.visual-indent;
+            search-query: root.search-query;
+            row-visible: root.visible;
+            is-group-footer: root.node.is-group-footer;
+            flick-origin-x: root.flick-origin-x;
+            flick-origin-y: root.flick-origin-y;
+            flick-content-y: root.flick-content-y;
+            flick-content-height: root.flick-content-height;
+            drag-pending <=> root.drag-pending;
+            drag-viewport-y <=> root.drag-viewport-y;
+            drag-active <=> root.drag-active;
+            drag-src-idx <=> root.drag-src-idx;
+            drag-target-idx <=> root.drag-target-idx;
+            drag-pointer-x <=> root.drag-pointer-x;
+            drag-pointer-y <=> root.drag-pointer-y;
+            drag-preview-key <=> root.drag-preview-key;
+            drag-preview-label <=> root.drag-preview-label;
+            keycap-listening <=> root.keycap-listening;
+            keycap-manual-editing <=> root.keycap-manual-editing;
+            update-key(i, k) => { root.update-key(i, k); }
+            drag-move(i, x, y) => { root.drag-move(i, x, y); }
+            drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
+            drag-cancel => { root.drag-cancel(); }
+            reset-drag-state => { root.reset-drag-state(); }
         }
 
         // Column 2: Type Column (Group expand pill OR Action Type dropdown)
@@ -549,276 +306,134 @@ export component ChordTreeRow inherits Rectangle {
         }
 
         // Column 4: Flex Target / Details Column
-        if node.is-group : Rectangle {
+        ChordTargetEditor {
             horizontal-stretch: 1;
-            Text {
-                x: ThemeTokens.space-sm;
-                width: parent.width - ThemeTokens.space-sm * 2;
-                height: 100%;
-                text: node.child-count + " items";
-                color: ThemeTokens.text-secondary;
-                font-size: ThemeTokens.font-sm;
-                vertical-alignment: center;
-            }
+            idx: root.idx;
+            is-group: root.node.is-group;
+            child-count: root.node.child-count;
+            action-type: root.node.action-type;
+            node-label: root.node.label;
+            command: root.node.command;
+            icon: root.node.icon;
+            volume-step: root.node.volume-step;
+            is-builtin-type: root.is-builtin-type;
+            plugin-options: root.plugin-options;
+            desktop-apps: root.desktop-apps;
+            recording-key-idx <=> root.recording-key-idx;
+            filter-apps(q) => { root.filter-apps(q); }
+            select-app(i, name, exec, ico, is-term) => { root.select-app(i, name, exec, ico, is-term); }
+            update-command(i, val) => { root.update-command(i, val); }
+            update-volume-step(i, val) => { root.update-volume-step(i, val); }
+            open-command-edit-modal(i, at, cmd) => { root.open-command-edit-modal(i, at, cmd); }
         }
 
-        if !node.is-group && node.action-type == "Application" : HorizontalLayout {
-            horizontal-stretch: 1;
+        // Column 5: Auto-sized Options / Active Flags Column
+        options-layout := HorizontalLayout {
+            horizontal-stretch: 0;
+            height: 100%;
             spacing: ThemeTokens.space-2xs;
+            alignment: start;
 
-            AppPicker {
-                horizontal-stretch: 1;
-                apps: root.desktop-apps;
-                current-value: node.label != "" ? node.label : node.command;
-                current-icon: node.icon;
-                search-changed(q) => { root.filter-apps(q); }
-                selected(name, exec, ico, is-term) => { root.select-app(idx, name, exec, ico, is-term); }
-            }
-
-            TerminalToggle {
-                active: node.is-terminal;
-                clicked => { root.toggle-terminal(idx); }
-            }
-
-            SegmentedControl {
-                width: 88px;
-                item-height: 18px;
-                options: ["New", "Focus"];
-                active-index: node.focus-app ? 1 : 0;
-                selected(sel) => {
-                    if ((sel == 1) != node.focus-app) {
-                        root.toggle-focus-app(idx);
-                    }
-                }
-            }
-        }
-
-        if !node.is-group && node.action-type == "Media" : CustomDropdown {
-            horizontal-stretch: 1;
-            options: ["play_pause", "play", "pause", "next", "previous", "stop", "mute"];
-            current-value: node.command != "" ? node.command : "play_pause";
-            selected(val) => { root.update-command(idx, val); }
-        }
-
-        if !node.is-group && node.action-type == "Volume" : HorizontalLayout {
-            horizontal-stretch: 1;
-            spacing: ThemeTokens.space-2xs;
-
-            CustomDropdown {
-                horizontal-stretch: 1;
-                options: ["up", "down", "toggle_mute", "mute", "unmute", "set"];
-                current-value: node.command != "" ? node.command : "toggle_mute";
-                selected(val) => { root.update-command(idx, val); }
-            }
-
-            if node.command == "up" || node.command == "down" || node.command == "set" : Rectangle {
-                width: 48px;
-                border-radius: ThemeTokens.radius-sm;
-                background: ThemeTokens.bg-primary;
-                border-width: vol-step.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                border-color: vol-step.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-
-                vol-step := TextInput {
-                    x: ThemeTokens.space-3xs;
-                    width: parent.width - ThemeTokens.space-2xs;
-                    height: 100%;
-                    accessible-label: "Volume step percent";
-                    property <string> synced-vol-step: node.volume-step;
-                    changed synced-vol-step => {
-                        if (!self.has-focus) {
-                            self.text = self.synced-vol-step;
-                        }
-                    }
-                    changed has-focus => {
-                        if (!self.has-focus) {
-                            self.text = self.synced-vol-step;
-                        }
-                    }
-                    init => { self.text = node.volume-step; }
-                    color: ThemeTokens.text-primary;
-                    font-size: ThemeTokens.font-sm;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    single-line: true;
-                    edited => { root.update-volume-step(idx, self.text); }
-                }
-            }
-        }
-
-        if !node.is-group && node.action-type == "WM" : CustomDropdown {
-            horizontal-stretch: 1;
-            options: [
-                "focus_left", "focus_right", "focus_up", "focus_down",
-                "move_left", "move_right", "move_up", "move_down",
-                "resize_grow_width", "resize_shrink_width", "resize_grow_height", "resize_shrink_height",
-                "toggle_floating", "toggle_fullscreen",
-                "move_next_desktop", "move_prev_desktop", "move_last_desktop", "move_to_desktop",
-                "move_next_desktop_silent", "move_prev_desktop_silent", "move_to_desktop_silent",
-                "switch_next_desktop", "switch_prev_desktop", "switch_last_desktop", "switch_to_desktop",
-                "move_next_monitor", "move_prev_monitor"
-            ];
-            current-value: node.command != "" ? node.command : "focus_left";
-            selected(val) => { root.update-command(idx, val); }
-        }
-
-        if !node.is-group && !root.is-builtin-type && root.plugin-options.length > 0 : CustomDropdown {
-            horizontal-stretch: 1;
-            options: root.plugin-options;
-            current-value: node.command;
-            selected(val) => { root.update-command(idx, val); }
-        }
-
-        if !node.is-group && (node.action-type == "Command" || node.action-type == "URL" || node.action-type == "Key" || node.action-type == "Snippet" || (!root.is-builtin-type && root.plugin-options.length == 0)) : HorizontalLayout {
-            horizontal-stretch: 1;
-            spacing: ThemeTokens.space-2xs;
-
-            Rectangle {
-                horizontal-stretch: 1;
-                border-radius: ThemeTokens.radius-sm;
-                background: ThemeTokens.bg-primary;
-                border-width: cmd-input.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                border-color: cmd-input.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-
-                if cmd-input.text == "" : Text {
-                    text: node.action-type == "URL" ? "https://..." :
-                          node.action-type == "Key" ? "Ctrl+Shift+B" :
-                          node.action-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
-                    color: ThemeTokens.text-secondary;
-                    font-size: ThemeTokens.font-sm;
-                    vertical-alignment: center;
-                    x: ThemeTokens.space-sm;
-                    width: parent.width - ThemeTokens.space-sm * 2;
+                if (node.action-type == "Application" || node.action-type == "Command") && node.is-terminal : IconButton {
+                    icon: Icons.terminal;
+                    toggleable: true;
+                    active: true;
+                    size: 24px;
+                    icon-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    accessible-name: "Disable terminal launch";
+                    tooltip-text: "Run in terminal";
+                    clicked => { root.toggle-terminal(idx); }
                 }
 
-                cmd-input := TextInput {
-                    accessible-label: "Command";
-                    property <string> synced-command: node.command;
-                    changed synced-command => {
-                        if (!self.has-focus) {
-                            self.text = self.synced-command;
-                        }
-                    }
-                    changed has-focus => {
-                        if (!self.has-focus) {
-                            self.text = self.synced-command;
-                        }
-                    }
-                    init => { self.text = node.command; }
-                    color: ThemeTokens.text-primary;
-                    font-size: ThemeTokens.font-sm;
-                    vertical-alignment: center;
-                    single-line: true;
-                    x: ThemeTokens.space-sm;
-                    width: parent.width - ThemeTokens.space-sm * 2;
-                    height: 100%;
-                    edited => {
-                        root.update-command(idx, self.text);
-                    }
-                }
-            }
-
-            if node.action-type == "Command" : TerminalToggle {
-                active: node.is-terminal;
-                clicked => { root.toggle-terminal(idx); }
-            }
-
-            if node.action-type == "Key" : Rectangle {
-                width: 60px;
-                border-radius: ThemeTokens.radius-sm;
-                background: root.recording-key-idx == idx ? ThemeTokens.accent : (rec-ta.has-hover ? ThemeTokens.bg-control-hover : ThemeTokens.bg-primary);
-                border-width: rec-fs.has-focus ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
-                border-color: rec-fs.has-focus ? ThemeTokens.focus-ring : ThemeTokens.border-subtle;
-                accessible-role: button;
-                accessible-label: root.recording-key-idx == idx ? "Press shortcut keys" : "Record key combo";
-
-                rec-fs := FocusScope {
-                    focus-changed-event => {
-                        if (!self.has-focus && root.recording-key-idx == idx) {
-                            root.recording-key-idx = -1;
-                        }
-                    }
-                    key-pressed(event) => {
-                        if (root.recording-key-idx != idx) {
-                            if (event.text == Key.Return || event.text == Key.Space) {
-                                root.recording-key-idx = idx;
-                                return accept;
-                            }
-                            return reject;
-                        }
-                        if (root.is-modifier-key(event.text)) {
-                            return accept;
-                        }
-                        if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
-                            root.recording-key-idx = -1;
-                            return accept;
-                        }
-                        root.update-command(idx,
-                            (event.modifiers.control ? "Ctrl+" : "") +
-                            (event.modifiers.alt ? "Alt+" : "") +
-                            (event.modifiers.shift || event.text == Key.Backtab ? "Shift+" : "") +
-                            (event.modifiers.meta ? "Super+" : "") +
-                            (event.text == Key.Return ? "Return" :
-                             event.text == Key.Backspace ? "BackSpace" :
-                             event.text == Key.Delete ? "Delete" :
-                             event.text == Key.Escape ? "Escape" :
-                             root.map-common-key-name(event.text))
-                        );
-                        root.recording-key-idx = -1;
-                        return accept;
-                    }
+                if node.action-type == "Application" && node.focus-app : IconButton {
+                    icon: Icons.app-window;
+                    toggleable: true;
+                    active: true;
+                    size: 24px;
+                    icon-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    accessible-name: "Switch to launch new instance";
+                    tooltip-text: "Focus existing window";
+                    clicked => { root.toggle-focus-app(idx); }
                 }
 
-                Text {
-                    text: root.recording-key-idx == idx ? "Press..." : "Record";
-                    color: root.recording-key-idx == idx ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
-                    font-size: ThemeTokens.font-sm;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                if node.ask : IconButton {
+                    icon: Icons.shield-question;
+                    toggleable: true;
+                    active: true;
+                    size: 24px;
+                    icon-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    accessible-name: "Remove ask confirmation";
+                    tooltip-text: "Ask confirmation before running";
+                    clicked => { root.toggle-ask(idx); }
                 }
 
-                rec-ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.recording-key-idx = idx;
-                        rec-fs.focus();
-                    }
+                if node.input : IconButton {
+                    icon: Icons.text-cursor-input;
+                    toggleable: true;
+                    active: true;
+                    size: 24px;
+                    icon-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    accessible-name: "Remove input prompt";
+                    tooltip-text: "Prompt for {input} before running";
+                    clicked => { root.toggle-input(idx); }
                 }
-            }
 
+                if node.repeat-mode : IconButton {
+                    icon: Icons.repeat;
+                    toggleable: true;
+                    active: true;
+                    size: 24px;
+                    icon-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    accessible-name: "Remove repeat mode";
+                    tooltip-text: "Repeat mode";
+                    clicked => { root.toggle-repeat-mode(idx); }
+                }
         }
 
-        if node.ask : FlagChip {
-            label: "Ask";
-            accessible-name: "Remove ask confirmation";
-            clicked => { root.toggle-ask(idx); }
-        }
-
-        if node.input : FlagChip {
-            label: "Input";
-            accessible-name: "Remove input prompt";
-            clicked => { root.toggle-input(idx); }
-        }
-
-        if node.repeat-mode : FlagChip {
-            label: "Repeat";
-            accessible-name: "Remove repeat mode";
-            clicked => { root.toggle-repeat-mode(idx); }
-        }
-
-        // Column 5: Fixed 28px Row overflow menu
+        // Column 6: Fixed 28px Row overflow menu
         RowOverflowMenu {
             is-group: node.is-group;
+            action-type: node.action-type;
+            is-terminal: node.is-terminal;
+            focus-app: node.focus-app;
             is-input: node.input;
             is-ask: node.ask;
             is-repeat-mode: node.repeat-mode;
             add-child-action => { root.add-child-action(idx); }
             add-child-group => { root.add-child-group(idx); }
+            toggle-terminal => { root.toggle-terminal(idx); }
+            toggle-focus-app => { root.toggle-focus-app(idx); }
             toggle-input => { root.toggle-input(idx); }
             toggle-ask => { root.toggle-ask(idx); }
             toggle-repeat-mode => { root.toggle-repeat-mode(idx); }
             duplicate => { root.duplicate-node(idx); }
             export-node => { root.export-node(idx); }
             delete-node => { root.delete-node(idx); }
+        }
+    }
+
+    if root.drag-active && node.is-group && !node.is-group-footer && root.drop-into-idx == idx : Rectangle {
+        x: parent.width - self.width - ThemeTokens.space-sm;
+        y: (parent.height - self.height) / 2;
+        height: 20px;
+        width: drop-into-lbl.preferred-width + ThemeTokens.space-md;
+        border-radius: ThemeTokens.radius-lg;
+        background: ThemeTokens.accent-subtle;
+        border-width: 1px;
+        border-color: ThemeTokens.accent-border-subtle;
+
+        drop-into-lbl := Text {
+            text: "Drop into group";
+            color: ThemeTokens.accent-text;
+            font-size: ThemeTokens.font-xs;
+            font-weight: ThemeTokens.font-weight-semibold;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }
