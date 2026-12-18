@@ -8,7 +8,7 @@ use crate::{DesktopAppItem, HudChordItem, TreeNodeItem};
 const MAX_IMAGE_CACHE_ENTRIES: usize = 512;
 
 struct ImageCache {
-    map: HashMap<String, slint::Image>,
+    map: HashMap<String, Option<slint::Image>>,
     order: VecDeque<String>,
 }
 
@@ -25,7 +25,7 @@ impl ImageCache {
         self.order.clear();
     }
 
-    fn insert(&mut self, key: String, img: slint::Image) {
+    fn insert(&mut self, key: String, img: Option<slint::Image>) {
         if let Some(existing) = self.map.get_mut(&key) {
             *existing = img;
             return;
@@ -56,21 +56,26 @@ pub fn load_slint_image(path: Option<&str>) -> slint::Image {
     };
 
     IMAGE_CACHE.with(|cache| {
-        if let Some(img) = cache.borrow().map.get(raw) {
-            return img.clone();
+        if let Some(cached) = cache.borrow().map.get(raw) {
+            return cached.clone().unwrap_or_default();
         }
 
-        match slint::Image::load_from_path(Path::new(raw)) {
-            Ok(img) => {
-                cache.borrow_mut().insert(raw.to_string(), img.clone());
-                img
+        let path = Path::new(raw);
+        let loaded = if !path.is_file() {
+            None
+        } else {
+            match slint::Image::load_from_path(path) {
+                Ok(img) => Some(img),
+                Err(err) => {
+                    #[cfg(debug_assertions)]
+                    eprintln!("[ui] failed to load icon '{raw}': {err}");
+                    None
+                }
             }
-            Err(err) => {
-                #[cfg(debug_assertions)]
-                eprintln!("[ui] failed to load icon '{raw}': {err}");
-                slint::Image::default()
-            }
-        }
+        };
+
+        cache.borrow_mut().insert(raw.to_string(), loaded.clone());
+        loaded.unwrap_or_default()
     })
 }
 
@@ -96,13 +101,23 @@ pub fn desktop_app_to_slint(dto: &DesktopAppDto) -> DesktopAppItem {
     }
 }
 
+fn strip_command_prefix(command: &str) -> &str {
+    if let Some(rest) = command.strip_prefix("volume:") {
+        return rest.split(':').next().unwrap_or(rest);
+    }
+    ["app:", "cmd:", "key:", "snippet:", "wm:", "media:"]
+        .into_iter()
+        .find_map(|prefix| command.strip_prefix(prefix))
+        .unwrap_or(command)
+}
+
 pub fn flat_chord_row_to_slint(row: &FlatChordRow) -> TreeNodeItem {
     let icon = load_slint_image(row.icon_path.as_deref());
     TreeNodeItem {
         key: row.key.as_str().into(),
         label: row.label.as_str().into(),
         action_type: row.action_type.as_str().into(),
-        command: row.command.as_str().into(),
+        command: strip_command_prefix(&row.command).into(),
         icon,
         is_group: row.is_group,
         expanded: row.expanded,
@@ -166,15 +181,15 @@ mod tests {
     fn image_cache_insert_updates_existing_key_and_evicts_fifo() {
         let mut cache = ImageCache::new();
         for i in 0..MAX_IMAGE_CACHE_ENTRIES {
-            cache.insert(format!("key-{i}"), slint::Image::default());
+            cache.insert(format!("key-{i}"), Some(slint::Image::default()));
         }
         assert_eq!(cache.map.len(), MAX_IMAGE_CACHE_ENTRIES);
 
-        cache.insert("key-0".to_string(), slint::Image::default());
+        cache.insert("key-0".to_string(), Some(slint::Image::default()));
         assert_eq!(cache.map.len(), MAX_IMAGE_CACHE_ENTRIES);
         assert!(cache.map.contains_key("key-0"));
 
-        cache.insert("key-new".to_string(), slint::Image::default());
+        cache.insert("key-new".to_string(), Some(slint::Image::default()));
         assert_eq!(cache.map.len(), MAX_IMAGE_CACHE_ENTRIES);
         assert!(!cache.map.contains_key("key-0"));
         assert!(cache.map.contains_key("key-1"));
@@ -184,9 +199,10 @@ mod tests {
     #[test]
     fn clear_image_cache_empties_cached_entries() {
         IMAGE_CACHE.with(|cache| {
-            cache
-                .borrow_mut()
-                .insert("clear-cache-test".to_string(), slint::Image::default());
+            cache.borrow_mut().insert(
+                "clear-cache-test".to_string(),
+                Some(slint::Image::default()),
+            );
             assert!(cache.borrow().map.contains_key("clear-cache-test"));
         });
         clear_image_cache();
@@ -276,5 +292,31 @@ mod tests {
         assert!(!item.is_group_footer);
         assert_eq!(item.footer_group_idx, -1);
         assert_eq!(item.child_count, 0);
+    }
+
+    #[test]
+    fn load_slint_image_negative_caches_missing_path() {
+        clear_image_cache();
+        let missing = "/nonexistent/negative-cache-icon.svg";
+        assert_eq!(load_slint_image(Some(missing)).size().width, 0);
+        IMAGE_CACHE.with(|cache| {
+            let cache = cache.borrow();
+            assert_eq!(cache.map.get(missing), Some(&None));
+            assert!(cache.map.len() <= MAX_IMAGE_CACHE_ENTRIES);
+        });
+        clear_image_cache();
+    }
+
+    #[test]
+    fn strip_command_prefix_strips_known_prefixes_and_keeps_unknown() {
+        assert_eq!(strip_command_prefix("app:firefox"), "firefox");
+        assert_eq!(strip_command_prefix("cmd:echo hi"), "echo hi");
+        assert_eq!(strip_command_prefix("key:ctrl+c"), "ctrl+c");
+        assert_eq!(strip_command_prefix("snippet:hello"), "hello");
+        assert_eq!(strip_command_prefix("wm:focus-left"), "focus-left");
+        assert_eq!(strip_command_prefix("media:play-pause"), "play-pause");
+        assert_eq!(strip_command_prefix("volume:up"), "up");
+        assert_eq!(strip_command_prefix("other:value"), "other:value");
+        assert_eq!(strip_command_prefix("alacritty"), "alacritty");
     }
 }

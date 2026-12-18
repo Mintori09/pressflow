@@ -41,6 +41,7 @@ export global ThemeTokens {
     out property <color> danger-border: danger.with-alpha(0.35);
     out property <color> success: dark-mode ? #4ade80 : #16a34a;
     out property <color> scrim: #000000.with-alpha(0.55);
+    out property <color> tooltip-shadow: #00000040;
     out property <color> icon-backdrop: #ffffff;
     out property <color> focus-ring: accent;
     out property <length> focus-ring-width: 2px;
@@ -94,10 +95,10 @@ export global ThemeTokens {
     out property <int> font-weight-bold: 700;
 
     // Button state colors
-    out property <color> accent-hover: ThemeTokens.accent.darker(0.15);
-    out property <color> accent-pressed: ThemeTokens.accent.darker(0.3);
-    out property <color> danger-hover: ThemeTokens.danger.darker(0.15);
-    out property <color> danger-pressed: ThemeTokens.danger.darker(0.3);
+    out property <color> accent-hover: accent.darker(0.15);
+    out property <color> accent-pressed: accent.darker(0.3);
+    out property <color> danger-hover: danger.darker(0.15);
+    out property <color> danger-pressed: danger.darker(0.3);
 
     // Motion durations (<= 300ms)
     out property <duration> duration-fast: 80ms;
