@@ -1,6 +1,8 @@
 // Chord tree toolbar: search field plus bulk actions.
 import { ThemeTokens } from "../../tokens.slint";
+import { Icons } from "../../icons.slint";
 import { ActionButton } from "../../components/ActionButton.slint";
+import { IconButton } from "../../components/IconButton.slint";
 import { CustomDropdown } from "../../components/CustomDropdown.slint";
 import { TextField } from "../../components/TextField.slint";
 
@@ -27,13 +29,21 @@ export component ChordTreeToolbar inherits HorizontalLayout {
         }
     }
 
-    ActionButton {
-        label: "Expand all";
+    IconButton {
+        icon: Icons.chevrons-up-down;
+        size: ThemeTokens.control-height-lg;
+        icon-size: 16px;
+        accessible-name: "Expand all";
+        tooltip-text: "Expand all groups";
         clicked => { root.expand-all(); }
     }
 
-    ActionButton {
-        label: "Collapse all";
+    IconButton {
+        icon: Icons.chevrons-down-up;
+        size: ThemeTokens.control-height-lg;
+        icon-size: 16px;
+        accessible-name: "Collapse all";
+        tooltip-text: "Collapse all groups";
         clicked => { root.collapse-all(); }
     }
 

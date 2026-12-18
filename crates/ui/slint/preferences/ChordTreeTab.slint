@@ -48,31 +48,48 @@ export component ChordTreeTab inherits VerticalLayout {
     callback drag-cancel();
     callback sort-tree(string);
     callback open-import-modal();
+    callback open-command-edit-modal(int, string, string);
     callback export-all();
     callback export-node(int);
     property <int> recording-key-idx: -1;
     in-out property <bool> drag-active: false;
-    function cancel-drag() {
+    function reset-drag-state() {
+        root.drag-pending = false;
         root.drag-active = false;
         root.drag-src-idx = -1;
         root.drag-src-end = -1;
         root.drop-indicator-y = -1px;
+        root.drop-indicator-x = 0px;
         root.drop-into-idx = -1;
+        root.drag-target-idx = -1;
+        root.drag-pointer-y = -1px;
+        root.drag-viewport-y = 0px;
+    }
+    function cancel-drag() {
+        root.reset-drag-state();
         root.drag-cancel();
+    }
+    changed drag-pointer-y => {
+        if (root.drag-active && (root.drag-pointer-y < ThemeTokens.space-sm || root.drag-pointer-y >= nodes-layout.height - ThemeTokens.space-sm)) {
+            root.drag-target-idx = -1;
+        }
     }
     changed search-query => { root.cancel-drag(); }
     in-out property <int> drag-src-idx: -1;
     in-out property <int> drag-src-end: -1;
     in-out property <length> drag-pointer-x: 0px;
     in-out property <length> drag-pointer-y: 0px;
+    in-out property <bool> drag-pending: false;
+    in-out property <length> drag-viewport-y: 0px;
     in-out property <string> drag-preview-key: "";
     in-out property <string> drag-preview-label: "";
-    property <length> col-key-width: 112px;
+    property <length> col-key-width: 96px;
     property <length> col-type-width: 100px;
     property <length> col-label-width: 140px;
     in-out property <length> drop-indicator-y: -1px;
     in-out property <length> drop-indicator-x: 0px;
     in-out property <int> drop-into-idx: -1;
+    in-out property <int> drag-target-idx: -1;
 
     spacing: ThemeTokens.space-sm;
 
@@ -131,7 +148,7 @@ export component ChordTreeTab inherits VerticalLayout {
 
                 ColHeader {
                     width: root.col-key-width;
-                    text: "Key (right-click edit)";
+                    text: "Key";
                 }
                 ColHeader {
                     width: root.col-type-width;
@@ -145,6 +162,10 @@ export component ChordTreeTab inherits VerticalLayout {
                     horizontal-stretch: 1;
                     text: "Target / details";
                 }
+                ColHeader {
+                    horizontal-stretch: 0;
+                    text: "Options";
+                }
                 Rectangle { width: ThemeTokens.control-height-md; }
             }
 
@@ -157,7 +178,7 @@ export component ChordTreeTab inherits VerticalLayout {
         }
 
         nodes-flick := Flickable {
-            interactive: !root.drag-active;
+            interactive: false;
             changed content-height => {
                 if (self.content-height <= self.height) {
                     self.content-y = 0px;
@@ -173,19 +194,23 @@ export component ChordTreeTab inherits VerticalLayout {
 
             // Auto-scroll while dragging near the top or bottom edge
             Timer {
-                interval: 30ms;
+                interval: 16ms;
                 running: root.drag-active;
                 triggered => {
                     if (nodes-flick.content-height > nodes-flick.height) {
-                        if (root.drag-pointer-y + nodes-flick.content-y < 28px && nodes-flick.content-y < 0px) {
-                            let next-y = Math.min(0px, nodes-flick.content-y + 12px);
-                            root.drag-pointer-y += nodes-flick.content-y - next-y;
-                            nodes-flick.content-y = next-y;
-                            root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
-                        } else if (root.drag-pointer-y + nodes-flick.content-y > nodes-flick.height - 28px && nodes-flick.content-y > nodes-flick.height - nodes-flick.content-height) {
-                            let next-y = Math.max(nodes-flick.height - nodes-flick.content-height, nodes-flick.content-y - 12px);
-                            root.drag-pointer-y += nodes-flick.content-y - next-y;
-                            nodes-flick.content-y = next-y;
+                        let prev-content-y = nodes-flick.content-y;
+                        if (root.drag-viewport-y < 32px && nodes-flick.content-y < 0px) {
+                            let ratio = Math.clamp((32px - root.drag-viewport-y) / 32px, 0.15, 1.0);
+                            let step = ratio * 14px;
+                            nodes-flick.content-y = Math.min(0px, nodes-flick.content-y + step);
+                        } else if (root.drag-viewport-y > nodes-flick.height - 32px && nodes-flick.content-y > nodes-flick.height - nodes-flick.content-height) {
+                            let dist = nodes-flick.height - root.drag-viewport-y;
+                            let ratio = Math.clamp((32px - dist) / 32px, 0.15, 1.0);
+                            let step = ratio * 14px;
+                            nodes-flick.content-y = Math.max(nodes-flick.height - nodes-flick.content-height, nodes-flick.content-y - step);
+                        }
+                        if (nodes-flick.content-y != prev-content-y) {
+                            root.drag-pointer-y = Math.clamp(root.drag-viewport-y - nodes-flick.content-y, 0px, nodes-flick.content-height);
                             root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
                         }
                     }
@@ -215,8 +240,12 @@ export component ChordTreeTab inherits VerticalLayout {
                     search-query: root.search-query;
                     drag-src-end: root.drag-src-end;
                     drop-into-idx: root.drop-into-idx;
-                    layout-origin-x: nodes-layout.absolute-position.x;
-                    layout-origin-y: nodes-layout.absolute-position.y;
+                    flick-origin-x: nodes-flick.absolute-position.x;
+                    flick-origin-y: nodes-flick.absolute-position.y;
+                    flick-content-y: nodes-flick.content-y;
+                    flick-content-height: nodes-flick.content-height;
+                    drag-pending <=> root.drag-pending;
+                    drag-viewport-y <=> root.drag-viewport-y;
                     drag-active <=> root.drag-active;
                     drag-src-idx <=> root.drag-src-idx;
                     recording-key-idx <=> root.recording-key-idx;
@@ -224,7 +253,9 @@ export component ChordTreeTab inherits VerticalLayout {
                     drag-pointer-y <=> root.drag-pointer-y;
                     drag-preview-key <=> root.drag-preview-key;
                     drag-preview-label <=> root.drag-preview-label;
+                    drag-target-idx <=> root.drag-target-idx;
                     update-key(i, k) => { root.update-key(i, k); }
+                    open-command-edit-modal(i, t, c) => { root.open-command-edit-modal(i, t, c); }
                     set-type(i, t) => { root.set-type(i, t); }
                     toggle-focus-app(i) => { root.toggle-focus-app(i); }
                     toggle-repeat-mode(i) => { root.toggle-repeat-mode(i); }
@@ -245,11 +276,13 @@ export component ChordTreeTab inherits VerticalLayout {
                     drag-move(i, x, y) => { root.drag-move(i, x, y); }
                     drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
                     drag-cancel => { root.drag-cancel(); }
+                    reset-drag-state => { root.reset-drag-state(); }
                 }
             }
 
             // Drop insertion line indicator
-            if root.drag-active && root.drop-indicator-y >= 0px : Rectangle {
+            Rectangle {
+                visible: root.drag-active && root.drop-indicator-y >= 0px;
                 x: root.drop-indicator-x;
                 y: root.drop-indicator-y - ThemeTokens.divider-width;
                 width: Math.max(40px, nodes-layout.width - root.drop-indicator-x - ThemeTokens.space-sm);
@@ -368,7 +401,7 @@ export component ChordTreeTab inherits VerticalLayout {
             }
         }
 
-        if root.drag-active : FocusScope {
+        if root.drag-active || root.drag-pending : FocusScope {
             width: 0px;
             height: 0px;
             init => { self.focus(); }

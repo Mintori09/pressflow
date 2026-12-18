@@ -1,0 +1,266 @@
+import { ThemeTokens } from "../../tokens.slint";
+import { KeyMapUtils } from "KeyMapUtils.slint";
+
+export component ChordKeycapCell inherits Rectangle {
+    in property <int> idx;
+    in property <string> node-key;
+    in property <string> node-label;
+    in property <bool> has-duplicate-key;
+    in property <int> visual-indent;
+    in property <string> search-query;
+    in property <bool> row-visible;
+    in property <bool> is-group-footer;
+    in property <length> flick-origin-x;
+    in property <length> flick-origin-y;
+    in property <length> flick-content-y;
+    in property <length> flick-content-height;
+    in-out property <bool> drag-pending;
+    in-out property <length> drag-viewport-y;
+    in-out property <bool> drag-active;
+    in-out property <int> drag-src-idx;
+    in-out property <int> drag-target-idx;
+    in-out property <length> drag-pointer-x;
+    in-out property <length> drag-pointer-y;
+    in-out property <string> drag-preview-key;
+    in-out property <string> drag-preview-label;
+    in-out property <bool> keycap-listening;
+    in-out property <bool> keycap-manual-editing;
+
+    callback update-key(int, string);
+    callback drag-move(int, length, length);
+    callback drag-drop(int, length, length);
+    callback drag-cancel();
+    callback reset-drag-state();
+
+    function update-drag-pointer(abs-x: length, abs-y: length, mx: length, my: length) {
+        let vx = abs-x + mx - root.flick-origin-x;
+        let vy = abs-y + my - root.flick-origin-y;
+        let next-y = Math.clamp(vy - root.flick-content-y, 0px, Math.max(0px, root.flick-content-height));
+        root.drag-viewport-y = vy;
+        root.drag-pointer-x = vx;
+        root.drag-pointer-y = next-y;
+    }
+
+    height: 100%;
+    clip: true;
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: ThemeTokens.space-2xs;
+
+        if root.visual-indent > 0 : Rectangle {
+            width: root.visual-indent * 20px - ThemeTokens.space-2xs;
+            height: 100%;
+            Rectangle {
+                x: (root.visual-indent - 1) * 20px + 14px;
+                width: ThemeTokens.divider-width;
+                height: 100%;
+                background: ThemeTokens.border-subtle;
+            }
+        }
+
+        // Drag handle (hold and drag to reorder or nest)
+        drag-handle := Rectangle {
+            width: ThemeTokens.icon-size-sm;
+            height: ThemeTokens.control-height-md;
+            border-radius: ThemeTokens.radius-sm;
+            opacity: root.search-query == "" ? 1.0 : ThemeTokens.opacity-disabled;
+            background: (handle-ta.has-hover && root.search-query == "") || (root.drag-active && root.drag-src-idx == root.idx)
+                ? ThemeTokens.bg-secondary
+                : transparent;
+            accessible-role: button;
+            accessible-label: "Drag to reorder";
+            accessible-enabled: root.search-query == "";
+
+            // 2x3 grip dots
+            for row_dot in [0, 1, 2] : Rectangle {
+                x: 5px;
+                y: 9px + row_dot * 4px;
+                width: ThemeTokens.space-3xs;
+                height: ThemeTokens.space-3xs;
+                border-radius: self.height / 2;
+                background: ThemeTokens.text-secondary;
+            }
+            for row_dot in [0, 1, 2] : Rectangle {
+                x: 9px;
+                y: 9px + row_dot * 4px;
+                width: ThemeTokens.space-3xs;
+                height: ThemeTokens.space-3xs;
+                border-radius: self.height / 2;
+                background: ThemeTokens.text-secondary;
+            }
+
+            handle-ta := TouchArea {
+                property <length> press-vx: 0px;
+                property <length> press-vy: 0px;
+                enabled: root.search-query == "";
+                mouse-cursor: !self.enabled ? default : (root.drag-active && root.drag-src-idx == root.idx ? grabbing : grab);
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                        root.drag-pending = true;
+                        root.drag-src-idx = root.idx;
+                        root.drag-preview-key = (root.node-key == " " || root.node-key == "<Space>") ? "␣" : root.node-key;
+                        root.drag-preview-label = root.node-label;
+                        self.press-vx = self.absolute-position.x + self.mouse-x - root.flick-origin-x;
+                        self.press-vy = self.absolute-position.y + self.mouse-y - root.flick-origin-y;
+                    } else if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) {
+                        if (root.drag-active) {
+                            root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
+                            root.drag-drop(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                            root.reset-drag-state();
+                        } else if (root.drag-pending) {
+                            root.reset-drag-state();
+                        }
+                    } else if (ev.kind == PointerEventKind.cancel) {
+                        if (root.drag-active || root.drag-pending) {
+                            root.reset-drag-state();
+                            root.drag-cancel();
+                        }
+                    }
+                }
+                moved => {
+                    if (root.drag-pending && !root.drag-active) {
+                        let vx = self.absolute-position.x + self.mouse-x - root.flick-origin-x;
+                        let vy = self.absolute-position.y + self.mouse-y - root.flick-origin-y;
+                        let dx = Math.abs(vx - self.press-vx);
+                        let dy = Math.abs(vy - self.press-vy);
+                        if (dx >= 4px || dy >= 4px) {
+                            root.drag-pending = false;
+                            root.drag-active = true;
+                            root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
+                            root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                        }
+                    } else if (root.drag-active) {
+                        root.update-drag-pointer(self.absolute-position.x, self.absolute-position.y, self.mouse-x, self.mouse-y);
+                        root.drag-move(root.drag-src-idx, root.drag-pointer-x, root.drag-pointer-y);
+                    }
+                }
+            }
+        }
+
+        // [Key] inline key-listener + right-click manual notation input
+        keycap := Rectangle {
+            property <bool> listening <=> root.keycap-listening;
+            property <bool> manual-editing <=> root.keycap-manual-editing;
+            width: keycap.manual-editing ? 86px : Math.max(36px, key-text.preferred-width + ThemeTokens.space-md);
+            border-radius: ThemeTokens.radius-sm;
+            background: root.has-duplicate-key ? ThemeTokens.danger-subtle : (listening || manual-editing ? ThemeTokens.accent-subtle : ThemeTokens.keycap-bg);
+            border-width: listening || manual-editing ? ThemeTokens.focus-ring-width : ThemeTokens.border-width;
+            border-color: root.has-duplicate-key ? ThemeTokens.danger : (listening || manual-editing ? ThemeTokens.focus-ring : ThemeTokens.border-subtle);
+            accessible-role: button;
+            accessible-label: "Left-click to record, right-click to type notation. Chord key " + ((root.node-key == " " || root.node-key == "<Space>") ? "Space" : root.node-key);
+
+            key-text := Text {
+                visible: !keycap.manual-editing;
+                text: keycap.listening ? "..." : ((root.node-key == " " || root.node-key == "<Space>") ? "␣" : root.node-key);
+                color: keycap.listening ? ThemeTokens.accent-text : ThemeTokens.keycap-fg;
+                font-size: ThemeTokens.font-md;
+                font-weight: ThemeTokens.font-weight-bold;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                enabled: !keycap.manual-editing;
+                mouse-cursor: pointer;
+                clicked => {
+                    keycap.listening = true;
+                    fs.focus();
+                }
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                        keycap.listening = false;
+                        keycap.manual-editing = true;
+                    }
+                }
+            }
+
+            if keycap.manual-editing : key-manual-input := TextInput {
+                accessible-label: "Key";
+                width: parent.width - ThemeTokens.space-sm;
+                height: 100%;
+                x: ThemeTokens.space-xs;
+                text: root.node-key;
+                color: ThemeTokens.text-primary;
+                font-size: ThemeTokens.font-sm;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                single-line: true;
+                init => {
+                    self.focus();
+                }
+                changed has-focus => {
+                    if (!self.has-focus) {
+                        if (keycap.manual-editing && root.row-visible && !root.is-group-footer) {
+                            root.update-key(root.idx, self.text);
+                        }
+                        keycap.manual-editing = false;
+                    }
+                }
+                accepted => {
+                    root.update-key(root.idx, self.text);
+                    keycap.manual-editing = false;
+                }
+                key-pressed(ev) => {
+                    if (ev.text == Key.Escape) {
+                        keycap.manual-editing = false;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
+            fs := FocusScope {
+                focus-changed-event => {
+                    if (!self.has-focus) {
+                        keycap.listening = false;
+                    }
+                }
+                key-pressed(event) => {
+                    if (keycap.listening) {
+                        if (KeyMapUtils.is-modifier-key(event.text)) {
+                            return accept;
+                        }
+                        if (event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta) {
+                            keycap.listening = false;
+                            return accept;
+                        }
+                        if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta ||
+                            event.text == Key.Return || event.text == Key.Tab || event.text == Key.Backtab || event.text == Key.Backspace || event.text == Key.Delete ||
+                            event.text == Key.Escape || event.text == Key.Space || event.text == " " ||
+                            event.text == Key.Home || event.text == Key.End || event.text == Key.PageUp || event.text == Key.PageDown || event.text == Key.Insert ||
+                            event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.LeftArrow || event.text == Key.RightArrow ||
+                            event.text == Key.F1 || event.text == Key.F2 || event.text == Key.F3 || event.text == Key.F4 ||
+                            event.text == Key.F5 || event.text == Key.F6 || event.text == Key.F7 || event.text == Key.F8 ||
+                            event.text == Key.F9 || event.text == Key.F10 || event.text == Key.F11 || event.text == Key.F12 ||
+                            event.text == Key.F13 || event.text == Key.F14 || event.text == Key.F15 || event.text == Key.F16 ||
+                            event.text == Key.F17 || event.text == Key.F18 || event.text == Key.F19 || event.text == Key.F20 ||
+                            event.text == Key.F21 || event.text == Key.F22 || event.text == Key.F23 || event.text == Key.F24) {
+                            root.update-key(root.idx,
+                                "<" +
+                                (event.modifiers.control ? "C-" : "") +
+                                (event.modifiers.alt ? "A-" : "") +
+                                ((event.modifiers.shift || event.text == Key.Backtab) ? "S-" : "") +
+                                (event.modifiers.meta ? "D-" : "") +
+                                (event.text == Key.Return ? "CR" :
+                                 event.text == Key.Backspace ? "BS" :
+                                 event.text == Key.Delete ? "Del" :
+                                 event.text == Key.Escape ? "Esc" :
+                                 KeyMapUtils.map-common-key-name(event.text)) + ">"
+                            );
+                        } else {
+                            root.update-key(root.idx, event.text);
+                        }
+                        keycap.listening = false;
+                        return accept;
+                    } else if (event.text == Key.Return || event.text == Key.Space) {
+                        keycap.listening = true;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+    }
+}

@@ -2,25 +2,35 @@ import { ThemeTokens } from "tokens.slint";
 import { SegmentedControl } from "components/SegmentedControl.slint";
 import { WindowTitleBar } from "components/WindowTitleBar.slint";
 import { WindowResizeHandles } from "components/WindowResizeHandles.slint";
-import { ActionButton } from "components/ActionButton.slint";
+import { PreferencesFooter } from "preferences/PreferencesFooter.slint";
 import { AppearanceTab } from "preferences/AppearanceTab.slint";
 import { BehaviorTab } from "preferences/BehaviorTab.slint";
 import { ChordTreeTab, TreeNodeItem, DesktopAppItem } from "preferences/ChordTreeTab.slint";
 import { ImportModal } from "preferences/modals/ImportModal.slint";
 import { ConflictModal } from "preferences/modals/ConflictModal.slint";
+import { CommandEditModal } from "preferences/modals/CommandEditModal.slint";
 import { ConfigErrorBanner } from "preferences/ConfigErrorBanner.slint";
 import { ValidationWarningsBanner } from "preferences/ValidationWarningsBanner.slint";
+import { TooltipOverlay, TooltipState } from "components/TooltipOverlay.slint";
 
-export { TreeNodeItem, DesktopAppItem, ThemeTokens }
+export { TreeNodeItem, DesktopAppItem, ThemeTokens, TooltipState }
 
 export component PreferencesWindow inherits Window {
-    in-out property <int> active-tab: 0;
-    changed active-tab => {
+    function reset-drag-state() {
+        root.drag-pending = false;
         root.drag-active = false;
         root.drag-src-idx = -1;
         root.drag-src-end = -1;
         root.drop-indicator-y = -1px;
+        root.drop-indicator-x = 0px;
         root.drop-into-idx = -1;
+        root.drag-target-idx = -1;
+        root.drag-pointer-y = -1px;
+        root.drag-viewport-y = 0px;
+    }
+    in-out property <int> active-tab: 0;
+    changed active-tab => {
+        root.reset-drag-state();
         root.drag-cancel();
     }
     in-out property <string> header-mode: "system";
@@ -55,6 +65,10 @@ export component PreferencesWindow inherits Window {
 
     in property <bool> system-is-dark: true;
     in-out property <bool> import-modal-open: false;
+    in-out property <bool> command-edit-modal-open: false;
+    in-out property <int> command-edit-row-idx: -1;
+    in-out property <string> command-edit-text: "";
+    in-out property <string> command-edit-type: "Command";
     in-out property <string> import-toml-text: "";
     in-out property <int> import-conflict-index: 0;
     in-out property <string> import-error-text: "";
@@ -106,12 +120,16 @@ export component PreferencesWindow inherits Window {
     callback drag-move(int, length, length);
     callback drag-drop(int, length, length);
     callback drag-cancel();
+    in-out property <bool> drag-pending: false;
     in-out property <bool> drag-active: false;
     in-out property <int> drag-src-idx: -1;
     in-out property <int> drag-src-end: -1;
     in-out property <length> drop-indicator-y: -1px;
     in-out property <length> drop-indicator-x: 0px;
     in-out property <int> drop-into-idx: -1;
+    in-out property <int> drag-target-idx: -1;
+    in-out property <length> drag-pointer-y: -1px;
+    in-out property <length> drag-viewport-y: 0px;
     callback sort-tree(string);
     callback open-import-modal();
     callback load-import-file();
@@ -164,7 +182,7 @@ export component PreferencesWindow inherits Window {
             height: 100%;
             focus-on-click: false;
             key-pressed(event) => {
-                if (root.import-modal-open || root.conflict-modal-open) {
+                if (root.import-modal-open || root.conflict-modal-open || root.command-edit-modal-open) {
                     return reject;
                 }
                 if (event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
@@ -313,74 +331,38 @@ export component PreferencesWindow inherits Window {
                     expand-all => { root.expand-all(); }
                     collapse-all => { root.collapse-all(); }
                     duplicate-node(i) => { root.duplicate-node(i); }
+                    drag-pending <=> root.drag-pending;
                     drag-active <=> root.drag-active;
                     drag-src-idx <=> root.drag-src-idx;
                     drag-src-end <=> root.drag-src-end;
                     drop-indicator-y <=> root.drop-indicator-y;
+                    drag-target-idx <=> root.drag-target-idx;
                     drop-indicator-x <=> root.drop-indicator-x;
                     drop-into-idx <=> root.drop-into-idx;
+                    drag-pointer-y <=> root.drag-pointer-y;
+                    drag-viewport-y <=> root.drag-viewport-y;
                     drag-move(i, x, y) => { root.drag-move(i, x, y); }
                     drag-drop(i, x, y) => { root.drag-drop(i, x, y); }
                     drag-cancel => { root.drag-cancel(); }
                     sort-tree(m) => { root.sort-tree(m); }
                     open-import-modal => { root.open-import-modal(); }
+                    open-command-edit-modal(idx, type, cmd) => {
+                        root.command-edit-row-idx = idx;
+                        root.command-edit-type = type;
+                        root.command-edit-text = cmd;
+                        root.command-edit-modal-open = true;
+                    }
                     export-all => { root.export-all(); }
                     export-node(i) => { root.export-node(i); }
                 }
             }
 
             // Persistent Footer
-            Rectangle {
-                height: ThemeTokens.divider-width;
-                background: ThemeTokens.border-subtle;
-            }
-
-            HorizontalLayout {
-                spacing: ThemeTokens.space-sm;
-                height: ThemeTokens.control-height-md;
-
-                HorizontalLayout {
-                    horizontal-stretch: 1;
-                    spacing: ThemeTokens.space-xs;
-                    alignment: start;
-
-                    Rectangle {
-                        width: 7px;
-                        height: 7px;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: 3.5px;
-                        background: root.has-unsaved-changes ? ThemeTokens.accent : ThemeTokens.success;
-                    }
-
-                    Text {
-                        text: root.has-unsaved-changes ? "Unsaved changes" : "All changes saved";
-                        color: root.has-unsaved-changes ? ThemeTokens.accent-text : ThemeTokens.text-secondary;
-                        font-size: ThemeTokens.font-sm;
-                        vertical-alignment: center;
-                    }
-                }
-
-                ActionButton {
-                    label: "Reset";
-                    btn-width: 64px;
-                    btn-height: ThemeTokens.control-height-sm;
-                    clicked => { root.reset-config(); }
-                }
-
-                ActionButton {
-                    label: "Edit TOML";
-                    btn-width: 76px;
-                    btn-height: ThemeTokens.control-height-sm;
-                    clicked => { root.edit-toml(); }
-                }
-
-                ActionButton {
-                    label: "Save & apply";
-                    variant: "primary";
-                    btn-width: 92px;
-                    btn-height: ThemeTokens.control-height-sm;
-                    clicked => { root.save-and-apply(); }
-                }
+            PreferencesFooter {
+                has-unsaved-changes: root.has-unsaved-changes;
+                reset-config => { root.reset-config(); }
+                edit-toml => { root.edit-toml(); }
+                save-and-apply => { root.save-and-apply(); }
             }
             }
             }
@@ -391,9 +373,11 @@ export component PreferencesWindow inherits Window {
     WindowResizeHandles {
         width: 100%;
         height: 100%;
-        enabled: root.header-mode == "integrated" && !root.is-maximized && !root.import-modal-open && !root.conflict-modal-open;
+        enabled: root.header-mode == "integrated" && !root.is-maximized && !root.import-modal-open && !root.conflict-modal-open && !root.command-edit-modal-open;
         resize-started(dir) => { root.start-window-resize(dir); }
     }
+
+    TooltipOverlay {}
 
     // Import Chord Snippet Modal Overlay
     if root.import-modal-open : ImportModal {
@@ -412,4 +396,18 @@ export component PreferencesWindow inherits Window {
         conflict-cancel => { root.conflict-cancel(); }
     }
 
+    if root.command-edit-modal-open : CommandEditModal {
+        command-text <=> root.command-edit-text;
+        modal-title: root.command-edit-type == "URL" ? "Edit URL" :
+                     root.command-edit-type == "Snippet" ? "Edit Snippet" : "Edit Command";
+        placeholder-text: root.command-edit-type == "URL" ? "https://..." :
+                          root.command-edit-type == "Snippet" ? "Text with {date}, {clipboard}, {input}..." : "Command...";
+        close-modal => { root.command-edit-modal-open = false; }
+        save-modal(text) => {
+            if (root.command-edit-row-idx >= 0) {
+                root.update-command(root.command-edit-row-idx, text);
+            }
+            root.command-edit-modal-open = false;
+        }
+    }
 }
