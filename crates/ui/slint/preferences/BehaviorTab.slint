@@ -1,4 +1,5 @@
 import { ThemeTokens } from "../tokens.slint";
+import { Icons } from "../icons.slint";
 import { ToggleSwitch } from "../components/ToggleSwitch.slint";
 import { SliderRow } from "../components/SliderRow.slint";
 import { SegmentedControl } from "../components/SegmentedControl.slint";
@@ -19,6 +20,8 @@ export component BehaviorTab inherits Flickable {
     in-out property <string> default-terminal: "auto";
     // First entry is the "Auto" choice, followed by installed terminals.
     in property <[string]> terminal-options: ["Auto (system default)"];
+    in property <[image]> terminal-option-icons: [];
+    in property <image> terminal-current-icon;
 
     interactive: self.content-height > self.height;
     content-height: content.preferred-height;
@@ -188,20 +191,35 @@ export component BehaviorTab inherits Flickable {
                 HorizontalLayout {
                     spacing: ThemeTokens.space-md;
                     alignment: space-between;
-                    Text {
-                        text: "Terminal for TUI apps";
-                        color: ThemeTokens.text-primary;
-                        font-size: ThemeTokens.font-sm;
-                        font-weight: ThemeTokens.font-weight-medium;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        spacing: ThemeTokens.space-xs;
+                        alignment: start;
+                        Image {
+                            source: Icons.terminal;
+                            width: 14px;
+                            height: 14px;
+                            colorize: ThemeTokens.text-secondary;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: "Terminal for TUI apps";
+                            color: ThemeTokens.text-primary;
+                            font-size: ThemeTokens.font-sm;
+                            font-weight: ThemeTokens.font-weight-medium;
+                            vertical-alignment: center;
+                        }
                     }
                     CustomDropdown {
                         width: 200px;
                         options: root.terminal-options;
+                        option-icons: root.terminal-option-icons;
+                        current-icon: (root.default-terminal == "auto" || root.default-terminal == "") ? (root.terminal-option-icons.length > 0 ? root.terminal-option-icons[0] : root.terminal-current-icon) : root.terminal-current-icon;
+                        show-item-icon: true;
+                        item-icon: Icons.terminal;
                         current-index: (root.default-terminal == "auto" || root.default-terminal == "") ? 0 : -1;
-                        current-value: root.default-terminal == "auto" || root.default-terminal == "" ? "Auto (system default)" : root.default-terminal;
+                        current-value: root.default-terminal == "auto" || root.default-terminal == "" ? (root.terminal-options.length > 0 ? root.terminal-options[0] : "Auto (system default)") : root.default-terminal;
                         selected(val) => {
-                            root.default-terminal = val == "Auto (system default)" ? "auto" : val;
+                            root.default-terminal = (val == "Auto (system default)" || (root.terminal-options.length > 0 && val == root.terminal-options[0])) ? "auto" : val;
                         }
                     }
                 }

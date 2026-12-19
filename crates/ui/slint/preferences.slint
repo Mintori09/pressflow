@@ -57,6 +57,8 @@ export component PreferencesWindow inherits Window {
     in property <[string]> tree-action-type-options: ["Application", "Command", "WM", "URL", "Media", "Volume", "Key", "Snippet"];
     pure callback plugin-action-options(string) -> [string];
     in property <[string]> behavior-terminal-options: ["Auto (system default)"];
+    in property <[image]> behavior-terminal-option-icons: [];
+    in property <image> behavior-terminal-current-icon;
 
     in-out property <string> chord-search-query: "";
     in property <[TreeNodeItem]> tree-nodes: [];
@@ -297,6 +299,8 @@ export component PreferencesWindow inherits Window {
                     allow-external-url-triggers <=> root.allow-external-url-triggers;
                     default-terminal <=> root.default-terminal;
                     terminal-options: root.behavior-terminal-options;
+                    terminal-option-icons: root.behavior-terminal-option-icons;
+                    terminal-current-icon: root.behavior-terminal-current-icon;
                 }
 
                 if root.active-tab == 2 : ChordTreeTab {

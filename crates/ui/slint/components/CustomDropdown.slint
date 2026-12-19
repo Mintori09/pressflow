@@ -6,6 +6,10 @@ export component CustomDropdown inherits Rectangle {
     in property <string> current-value: "";
     in property <int> current-index: 0;
     in property <string> accessible-name: current-value;
+    in property <bool> show-item-icon: false;
+    in property <image> item-icon;
+    in property <[image]> option-icons: [];
+    in property <image> current-icon;
     callback selected(string);
     callback selected-index(int);
     property <int> highlighted-idx: 0;
@@ -49,6 +53,21 @@ export component CustomDropdown inherits Rectangle {
         padding-left: ThemeTokens.space-sm;
         padding-right: ThemeTokens.space-sm;
         spacing: ThemeTokens.space-xs;
+
+        if root.current-icon.width > 0 : Image {
+            source: root.current-icon;
+            width: 14px;
+            height: 14px;
+            image-fit: contain;
+            y: (parent.height - self.height) / 2;
+        }
+        if root.current-icon.width <= 0 && root.show-item-icon : Image {
+            source: root.item-icon;
+            width: 14px;
+            height: 14px;
+            colorize: ThemeTokens.text-secondary;
+            y: (parent.height - self.height) / 2;
+        }
 
         Text {
             text: root.current-value;
@@ -146,15 +165,36 @@ export component CustomDropdown inherits Rectangle {
                         border-radius: ThemeTokens.radius-sm;
                         background: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent : (opt == root.current-value ? ThemeTokens.bg-secondary : transparent);
 
-                        Text {
-                            x: ThemeTokens.space-sm;
-                            width: parent.width - ThemeTokens.space-sm * 2;
-                            text: opt;
-                            color: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
-                            font-size: ThemeTokens.font-sm;
-                            font-weight: opt == root.current-value ? ThemeTokens.font-weight-bold : ThemeTokens.font-weight-regular;
-                            vertical-alignment: center;
-                            overflow: elide;
+                        HorizontalLayout {
+                            padding-left: ThemeTokens.space-sm;
+                            padding-right: ThemeTokens.space-sm;
+                            spacing: ThemeTokens.space-xs;
+
+                            if idx < root.option-icons.length && root.option-icons[idx].width > 0 : Image {
+                                source: root.option-icons[idx];
+                                width: 14px;
+                                height: 14px;
+                                image-fit: contain;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            if (idx >= root.option-icons.length || root.option-icons[idx].width <= 0) && root.show-item-icon : Image {
+                                source: root.item-icon;
+                                width: 14px;
+                                height: 14px;
+                                colorize: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent-fg : ThemeTokens.text-secondary;
+                                y: (parent.height - self.height) / 2;
+                            }
+
+                            Text {
+                                text: opt;
+                                color: (opt-ta.has-hover || idx == root.highlighted-idx) ? ThemeTokens.accent-fg : ThemeTokens.text-primary;
+                                font-size: ThemeTokens.font-sm;
+                                font-weight: opt == root.current-value ? ThemeTokens.font-weight-bold : ThemeTokens.font-weight-regular;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
                         }
 
                         opt-ta := TouchArea {
