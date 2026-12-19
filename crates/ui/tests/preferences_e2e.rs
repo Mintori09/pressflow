@@ -18,12 +18,10 @@ fn global_shortcuts_and_modal_trap() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(16));
 
     // Focus an input inside the root FocusScope so key events bubble to it.
-    let focus_target = ElementHandle::find_by_accessible_label(
-        &win,
-        "Delayed cheatsheet popover in milliseconds",
-    )
-    .next()
-    .expect("Focusable input must exist in BehaviorTab");
+    let focus_target =
+        ElementHandle::find_by_accessible_label(&win, "Delayed cheatsheet popover in milliseconds")
+            .next()
+            .expect("Focusable input must exist in BehaviorTab");
     focus_target.invoke_accessible_default_action();
 
     let saved = Rc::new(RefCell::new(0usize));
@@ -34,7 +32,11 @@ fn global_shortcuts_and_modal_trap() {
     assert_eq!(*saved.borrow(), 1, "Ctrl+S must trigger save_and_apply");
 
     send_ctrl_key(&win, "2");
-    assert_eq!(win.get_active_tab(), 1, "Ctrl+2 must switch to Behavior tab");
+    assert_eq!(
+        win.get_active_tab(),
+        1,
+        "Ctrl+2 must switch to Behavior tab"
+    );
 
     send_ctrl_key(&win, "3");
     assert_eq!(win.get_active_tab(), 2, "Ctrl+3 must switch to Chords tab");
@@ -86,12 +88,10 @@ fn behavior_tab_clamping() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(16));
 
     win.set_cheatsheet_delay_ms(500);
-    let delay_input = ElementHandle::find_by_accessible_label(
-        &win,
-        "Delayed cheatsheet popover in milliseconds",
-    )
-    .next()
-    .expect("Delayed cheatsheet popover input must exist");
+    let delay_input =
+        ElementHandle::find_by_accessible_label(&win, "Delayed cheatsheet popover in milliseconds")
+            .next()
+            .expect("Delayed cheatsheet popover input must exist");
 
     delay_input.invoke_accessible_default_action();
     delay_input.set_accessible_value("-10");
