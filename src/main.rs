@@ -23,7 +23,10 @@ fn main() {
             }
         }
         Some(Commands::Settings) => {
-            settings::open_settings();
+            if let Err(err) = settings::open_settings() {
+                eprintln!("Failed to open settings window: {err}");
+                std::process::exit(1);
+            }
         }
         _ => {
             print!("None")
