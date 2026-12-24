@@ -6,6 +6,110 @@ use crate::bridge::{DesktopAppDto, FlatChordRow, HudItemDto};
 use crate::{DesktopAppItem, HudChordItem, TreeNodeItem};
 
 const MAX_IMAGE_CACHE_ENTRIES: usize = 512;
+const MAX_DECODED_ICON_DIM: u32 = 128;
+const MIN_SVG_ICON_DIM: u32 = 64;
+
+#[derive(Clone)]
+pub enum DecodedIcon {
+    Rgba8(slint::SharedPixelBuffer<slint::Rgba8Pixel>),
+    Rgba8Premul(slint::SharedPixelBuffer<slint::Rgba8Pixel>),
+}
+
+impl DecodedIcon {
+    pub fn into_slint_image(self) -> slint::Image {
+        match self {
+            Self::Rgba8(buf) => slint::Image::from_rgba8(buf),
+            Self::Rgba8Premul(buf) => slint::Image::from_rgba8_premultiplied(buf),
+        }
+    }
+}
+
+fn is_svg_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("svg") || ext.eq_ignore_ascii_case("svgz"))
+}
+
+fn decode_svg_file(path: &Path) -> Result<DecodedIcon, String> {
+    let data = std::fs::read(path).map_err(|e| format!("read error: {e}"))?;
+    let opt = resvg::usvg::Options::default();
+    let resolvers = resvg::usvg::Resolvers::default();
+    let tree = resvg::usvg::Tree::from_data(&data, &opt, &resolvers)
+        .map_err(|e| format!("svg parse: {e}"))?;
+    let size = tree.size();
+    let src_w = size.width().max(1.0);
+    let src_h = size.height().max(1.0);
+    let max_src = src_w.max(src_h);
+    let target_max = max_src.clamp(MIN_SVG_ICON_DIM as f32, MAX_DECODED_ICON_DIM as f32);
+    let scale = target_max / max_src;
+    let dst_w = (src_w * scale).round().max(1.0) as u32;
+    let dst_h = (src_h * scale).round().max(1.0) as u32;
+
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(dst_w, dst_h)
+        .ok_or_else(|| "failed to allocate svg pixmap".to_string())?;
+    let transform = resvg::tiny_skia::Transform::from_scale(scale, scale);
+    resvg::render(&tree, transform, &mut pixmap.as_mut());
+
+    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        pixmap.data(),
+        dst_w,
+        dst_h,
+    );
+    Ok(DecodedIcon::Rgba8Premul(buf))
+}
+
+fn decode_raster_file(path: &Path) -> Result<DecodedIcon, String> {
+    let reader = image::ImageReader::open(path)
+        .map_err(|e| format!("open error: {e}"))?
+        .with_guessed_format()
+        .map_err(|e| format!("format guess error: {e}"))?;
+    let mut img = reader.decode().map_err(|e| format!("decode error: {e}"))?;
+    if img.width() > MAX_DECODED_ICON_DIM || img.height() > MAX_DECODED_ICON_DIM {
+        img = img.resize(
+            MAX_DECODED_ICON_DIM,
+            MAX_DECODED_ICON_DIM,
+            image::imageops::FilterType::Triangle,
+        );
+    }
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(rgba.as_raw(), w, h);
+    Ok(DecodedIcon::Rgba8(buf))
+}
+
+pub fn decode_icon_off_ui(path: Option<&str>) -> Option<DecodedIcon> {
+    let raw = path.map(str::trim).filter(|s| !s.is_empty())?;
+    let path = Path::new(raw);
+    if !path.is_file() {
+        return None;
+    }
+    let res = if is_svg_path(path) {
+        decode_svg_file(path)
+    } else {
+        decode_raster_file(path)
+    };
+    match res {
+        Ok(icon) => Some(icon),
+        Err(err) => {
+            #[cfg(debug_assertions)]
+            eprintln!("[ui] failed to decode icon '{raw}': {err}");
+            None
+        }
+    }
+}
+
+pub fn cache_and_wrap_decoded_icon(
+    path: Option<&str>,
+    decoded: Option<DecodedIcon>,
+) -> slint::Image {
+    let img = decoded.map(DecodedIcon::into_slint_image);
+    if let Some(raw) = path.map(str::trim).filter(|s| !s.is_empty()) {
+        IMAGE_CACHE.with(|cache| {
+            cache.borrow_mut().insert(raw.to_string(), img.clone());
+        });
+    }
+    img.unwrap_or_default()
+}
 
 struct ImageCache {
     map: HashMap<String, Option<slint::Image>>,
@@ -93,6 +197,10 @@ pub fn hud_item_to_slint(dto: &HudItemDto) -> HudChordItem {
 
 pub fn desktop_app_to_slint(dto: &DesktopAppDto) -> DesktopAppItem {
     let icon = load_slint_image(dto.icon_path.as_deref());
+    desktop_app_to_slint_with_icon(dto, icon)
+}
+
+pub fn desktop_app_to_slint_with_icon(dto: &DesktopAppDto, icon: slint::Image) -> DesktopAppItem {
     DesktopAppItem {
         name: dto.name.as_str().into(),
         exec: dto.exec.as_str().into(),
