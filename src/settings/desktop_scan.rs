@@ -345,6 +345,36 @@ fn build_icon_index() -> HashMap<String, PathBuf> {
         }
     }
     index_icon_dir(Path::new("/usr/share/pixmaps"), &mut index);
+
+    const THEME_SUBDIRS: &[&str] = &[
+        "scalable/apps",
+        "apps/scalable",
+        "256x256/apps",
+        "128x128/apps",
+        "64x64/apps",
+        "48x48/apps",
+        "32x32/apps",
+    ];
+    for base in &icon_dirs {
+        let Ok(themes) = std::fs::read_dir(base) else {
+            continue;
+        };
+        for theme in themes.flatten() {
+            let theme_path = theme.path();
+            if !theme_path.is_dir() {
+                continue;
+            }
+            let Some(name) = theme_path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if name == "hicolor" || name == "default" || name.contains("cursor") {
+                continue;
+            }
+            for sub in THEME_SUBDIRS {
+                index_icon_dir(&theme_path.join(sub), &mut index);
+            }
+        }
+    }
     index
 }
 
@@ -364,6 +394,10 @@ fn index_icon_dir(dir: &Path, index: &mut HashMap<String, PathBuf>) {
             continue;
         }
         if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+            let lower = stem.to_ascii_lowercase();
+            if lower != stem {
+                index.entry(lower).or_insert_with(|| path.clone());
+            }
             index.entry(stem.to_string()).or_insert(path);
         }
     }
@@ -386,6 +420,7 @@ fn resolve_icon_path(raw: &str, index: &HashMap<String, PathBuf>) -> Option<Stri
     index
         .get(stem)
         .or_else(|| index.get(trimmed))
+        .or_else(|| index.get(&stem.to_ascii_lowercase()))
         .map(|resolved| resolved.to_string_lossy().into_owned())
 }
 
