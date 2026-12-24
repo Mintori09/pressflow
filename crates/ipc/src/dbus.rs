@@ -1,5 +1,6 @@
-use std::sync::mpsc::{Sender, SyncSender};
+use std::sync::mpsc::SyncSender;
 
+use calloop::channel::Sender;
 use zbus::{Connection, interface};
 
 pub const DBUS_NAME: &str = "org.pressflow.Daemon";
@@ -129,7 +130,7 @@ mod tests {
 
     #[test]
     fn daemon_service_forwards_events() {
-        let (tx, rx) = std::sync::mpsc::channel();
+        let (tx, rx) = calloop::channel::channel();
         let svc = DaemonService { tx };
 
         svc.toggle_hud();
