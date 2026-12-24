@@ -5,24 +5,31 @@ use clap::{Parser, Subcommand};
 #[derive(Parser)]
 #[command(name = "pressflow", about = "linux key-chord launcher and HUD daemon")]
 pub struct Args {
+    /// Override default config.toml path
+    #[arg(short, long, global = true, value_name = "PATH")]
+    pub config: Option<PathBuf>,
+
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
 pub enum Commands {
-    // Toggle HUD
+    /// Start the Pressflow daemon
+    Daemon,
+    /// Toggle HUD visibility
     Toggle,
-    // Open HUD
+    /// Open HUD
     Show,
-    // Close HUD
+    /// Close HUD
     Hide,
-    // Validate configuration file
-    Check {
-        path: Option<PathBuf>,
-    },
-
-    // Open settings window
+    /// Check whether the daemon is running
+    Status,
+    /// Ask the daemon to reload configuration
+    Reload,
+    /// Validate configuration file
+    Check { path: Option<PathBuf> },
+    /// Open settings window
     #[command(visible_alias = "preferences")]
     Settings,
 }

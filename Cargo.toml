@@ -9,6 +9,7 @@ publish = false
 members = [
   "crates/config",
   "crates/core",
+  "crates/daemon",
   "crates/ipc",
   "crates/ui",
   "crates/wayland",
@@ -53,6 +54,8 @@ debug = "full"
 
 [dependencies]
 config = { path = "crates/config" }
+daemon = { path = "crates/daemon" }
+ipc = { path = "crates/ipc" }
 ui = { path = "crates/ui" }
 arc-swap = "1.9.5"
 clap = { version = "4.6.9", features = ["derive", "help", "usage"] }

@@ -1,35 +1,70 @@
 mod settings;
 
+use std::process::ExitCode;
+
 use clap::Parser;
 use config::{default_config_path, model::Config};
+use ipc::socket::{IpcCommand, default_socket_runtime, send_socket_command};
 use pressflow::cli::{Args, Commands};
 
-fn main() {
+fn dispatch_ipc(cmd: IpcCommand) -> ExitCode {
+    let sock_path = default_socket_runtime();
+    let is_status = matches!(cmd, IpcCommand::Status);
+
+    match send_socket_command(&sock_path, cmd) {
+        Err(e) => {
+            if is_status {
+                println!("not running");
+            } else {
+                eprintln!("Error: pressflow daemon is not running ({e})");
+            }
+            ExitCode::from(1)
+        }
+        Ok(resp) if resp.starts_with("ERR:") => {
+            eprintln!("{resp}");
+            ExitCode::from(1)
+        }
+        Ok(_) => {
+            if is_status {
+                println!("running");
+            }
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+fn main() -> ExitCode {
     let cli = Args::parse();
 
     match cli.command {
-        Some(Commands::Toggle) => {
-            print!("toggle");
+        None | Some(Commands::Daemon) => {
+            if let Err(err) = daemon::run(cli.config) {
+                eprintln!("{err}");
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
         }
-        Some(Commands::Show) => {
-            print!("Show");
-        }
-        Some(Commands::Hide) => {
-            print!("Hide");
-        }
+        Some(Commands::Toggle) => dispatch_ipc(IpcCommand::Toggle),
+        Some(Commands::Show) => dispatch_ipc(IpcCommand::Show),
+        Some(Commands::Hide) => dispatch_ipc(IpcCommand::Hide),
+        Some(Commands::Status) => dispatch_ipc(IpcCommand::Status),
+        Some(Commands::Reload) => dispatch_ipc(IpcCommand::Reload),
         Some(Commands::Check { path }) => {
-            if Config::validate(path.unwrap_or_else(default_config_path)).is_err() {
-                std::process::exit(1);
+            let target = path.or(cli.config).unwrap_or_else(default_config_path);
+            if Config::validate(target).is_err() {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
             }
         }
         Some(Commands::Settings) => {
             if let Err(err) = settings::open_settings() {
                 eprintln!("Failed to open settings window: {err}");
-                std::process::exit(1);
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
             }
-        }
-        _ => {
-            print!("None")
         }
     }
 }
