@@ -15,7 +15,7 @@ image = { version = "0.25.10", default-features = false, features = [
   "gif",
 ] }
 resvg = "0.51.0"
-slint = { version = "1.19.1", features = [
+slint = { workspace = true, features = [
   "backend-winit",
   "renderer-software",
 ] }

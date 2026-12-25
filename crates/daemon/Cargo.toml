@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
-calloop = "0.14.5"
+calloop.workspace = true
 config = { path = "../config" }
 pressflow_core = { package = "core", path = "../core" }
 ipc = { path = "../ipc" }
