@@ -1,3 +1,5 @@
+use config::key_binding::KeyBinding;
+use config::model::HudAnchor;
 use std::env;
 use thiserror::Error;
 
@@ -12,6 +14,46 @@ pub enum BackendType {
 pub struct SurfaceGeometry {
     pub width: u32,
     pub height: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfacePlacement {
+    pub anchor: HudAnchor,
+    pub margin: u32,
+}
+
+impl Default for SurfacePlacement {
+    fn default() -> Self {
+        Self {
+            anchor: HudAnchor::default(),
+            margin: 16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KeyboardMode {
+    #[default]
+    None,
+    Exclusive,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InputEvent {
+    KeyPress {
+        binding: KeyBinding,
+        text: Option<String>,
+        is_repeat: bool,
+    },
+    KeyRelease {
+        binding: KeyBinding,
+    },
+    SurfaceClosed,
+    Resized {
+        width: u32,
+        height: u32,
+        scale: u32,
+    },
 }
 
 #[derive(Debug, Error)]
@@ -32,6 +74,16 @@ pub trait DisplayBackend {
     fn draw_with_buffer<F>(&mut self, width: u32, height: u32, f: F) -> Result<(), BackendError>
     where
         F: FnOnce(&mut [u8], usize) -> Result<(), BackendError>;
+
+    fn set_placement(&mut self, _placement: SurfacePlacement) {}
+
+    fn set_keyboard_mode(&mut self, _mode: KeyboardMode) -> Result<(), BackendError> {
+        Ok(())
+    }
+
+    fn scale_factor(&self) -> f64 {
+        1.0
+    }
 }
 
 pub struct EnvironmentDetector;

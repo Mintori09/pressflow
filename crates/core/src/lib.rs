@@ -4,8 +4,11 @@ pub mod presenter;
 pub mod state;
 
 pub use backend::{
-    BackendError, BackendType, DisplayBackend, EnvironmentDetector, MonitorRect, SurfaceGeometry,
+    BackendError, BackendType, DisplayBackend, EnvironmentDetector, InputEvent, KeyboardMode,
+    MonitorRect, SurfaceGeometry, SurfacePlacement,
 };
 pub use executor::{ActionExecutor, ExecutionError, ExecutionOutcome};
-pub use presenter::{HudItem, HudPresenter, HudViewModel, PresenterError};
-pub use state::{SessionState, StateMachine};
+pub use presenter::{
+    HudItem, HudMode, HudPresenter, HudViewModel, PresenterError, build_hud_view_model,
+};
+pub use state::{SessionState, StateEffect, StateEvent, StateMachine};

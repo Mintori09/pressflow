@@ -6,7 +6,7 @@ use std::{
 
 use calloop::EventLoop;
 use config::{ConfigHealth, ConfigManager, default_config_path};
-use pressflow_core::StateMachine;
+use pressflow_core::{StateEvent, StateMachine};
 use ipc::{
     dbus::{DaemonEvent, spawn_dbus_server},
     socket::{IpcCommand, default_socket_runtime, send_socket_command, spawn_uds_server},
@@ -51,20 +51,22 @@ impl DaemonState {
     pub fn handle_event(&mut self, event: DaemonEvent) {
         match event {
             DaemonEvent::ToggleHud | DaemonEvent::ToggleHudContext => {
+                let cfg = self.config_manager.get();
+                let _effects = self.state_machine.handle(StateEvent::Toggle, &cfg);
                 if self.state_machine.is_active() {
-                    self.state_machine.close();
-                    eprintln!("[daemon] HUD closed (toggle)");
-                } else {
-                    self.state_machine.open();
                     eprintln!("[daemon] HUD opened (toggle)");
+                } else {
+                    eprintln!("[daemon] HUD closed (toggle)");
                 }
             }
             DaemonEvent::ShowHud | DaemonEvent::ShowHudContext => {
-                self.state_machine.open();
+                let cfg = self.config_manager.get();
+                let _effects = self.state_machine.handle(StateEvent::Open, &cfg);
                 eprintln!("[daemon] HUD opened");
             }
             DaemonEvent::HideHud => {
-                self.state_machine.close();
+                let cfg = self.config_manager.get();
+                let _effects = self.state_machine.handle(StateEvent::Close, &cfg);
                 eprintln!("[daemon] HUD closed");
             }
             DaemonEvent::ReloadConfig => match self.config_manager.reload() {
