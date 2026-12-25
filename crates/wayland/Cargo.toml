@@ -6,3 +6,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+config = { path = "../config" }
+pressflow-core = { package = "core", path = "../core" }
+smithay-client-toolkit = "0.21.1"
+thiserror.workspace = true

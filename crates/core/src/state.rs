@@ -219,3 +219,7 @@ impl StateMachine {
 #[cfg(test)]
 #[path = "state_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "state_edge_tests.rs"]
+mod edge_tests;

@@ -1,10 +1,14 @@
-use std::time::Duration;
-
 use config::key_binding::{KeyBinding, KeyCode};
-use config::model::{ActionNode, ChordNode, Config, GroupNode};
+use config::model::{ActionNode, ChordNode, Config};
 
 use crate::backend::{InputEvent, KeyboardMode};
 use crate::state::{SessionState, StateEffect, StateMachine};
+#[path = "state_lookup.rs"]
+mod lookup;
+pub(crate) use lookup::{
+    default_cheatsheet_visible, extract_input_prompt, maybe_schedule_cheatsheet_timer,
+    resolve_chord_map, resolve_group_label, watchdog_duration,
+};
 
 impl StateMachine {
     pub(crate) fn on_input_event(&mut self, event: InputEvent, config: &Config) -> Vec<StateEffect> {
@@ -345,70 +349,4 @@ impl StateMachine {
 
         effects
     }
-}
-
-pub(crate) fn default_cheatsheet_visible(config: &Config) -> bool {
-    !config.behavior.cheatsheet_hidden && config.behavior.cheatsheet_delay_ms == 0
-}
-
-pub(crate) fn maybe_schedule_cheatsheet_timer(effects: &mut Vec<StateEffect>, config: &Config) {
-    if config.behavior.cheatsheet_delay_ms > 0 && !config.behavior.cheatsheet_hidden {
-        effects.push(StateEffect::ScheduleCheatsheetTimer(Duration::from_millis(
-            config.behavior.cheatsheet_delay_ms,
-        )));
-    } else {
-        effects.push(StateEffect::CancelCheatsheetTimer);
-    }
-}
-
-pub(crate) fn watchdog_duration(config: &Config) -> Duration {
-    Duration::from_secs(config.behavior.watchdog_timeout_secs.max(1))
-}
-
-pub(crate) fn resolve_chord_map<'a>(
-    root: &'a indexmap::IndexMap<KeyBinding, ChordNode>,
-    path: &[KeyBinding],
-) -> Option<&'a indexmap::IndexMap<KeyBinding, ChordNode>> {
-    let mut current = root;
-    for key in path {
-        match current.get(key)? {
-            ChordNode::Group(GroupNode { children, .. }) => current = children,
-            ChordNode::Action(_) => return None,
-        }
-    }
-    Some(current)
-}
-
-pub(crate) fn resolve_group_label(
-    root: &indexmap::IndexMap<KeyBinding, ChordNode>,
-    path: &[KeyBinding],
-) -> Option<String> {
-    if path.is_empty() {
-        return None;
-    }
-    let mut current = root;
-    let mut label = None;
-    for key in path {
-        match current.get(key)? {
-            ChordNode::Group(group) => {
-                label = Some(group.label.clone());
-                current = &group.children;
-            }
-            ChordNode::Action(_) => return None,
-        }
-    }
-    label
-}
-
-fn extract_input_prompt(command: &str) -> String {
-    if let Some(start) = command.find("{input:") {
-        let rest = &command[start + "{input:".len()..];
-        if let Some(end) = rest.find('}') {
-            let prompt = rest[..end].trim();
-            if !prompt.is_empty() {
-                return prompt.to_string();
-            }
-        }
-    }
-    "Input".to_string()
 }

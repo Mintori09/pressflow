@@ -1,14 +1,11 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+pub mod error;
+pub mod keyboard;
+pub mod layer;
+pub mod pixel;
+pub mod scale;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use error::WaylandError;
+pub use keyboard::{is_standalone_modifier, map_keysym_to_binding, map_modifiers};
+pub use layer::{LayerPlacement, map_placement};
+pub use pixel::{clear_transparent, swizzle_rgba_to_bgra};
+pub use scale::ScaleTracker;
