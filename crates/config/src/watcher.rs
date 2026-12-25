@@ -23,6 +23,7 @@ use crate::{
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 const DEBOUNCE_WINDOW: Duration = Duration::from_millis(200);
+const MAX_DEBOUNCE_DRAINS: usize = 10;
 
 pub type HealthCallback = Arc<dyn Fn(ConfigHealth) + Send + Sync>;
 
@@ -180,16 +181,31 @@ impl ConfigManager {
             return Err(ConfigError::WriteLocked);
         }
 
-        if !force && self.disk_matches_last_hash() == Some(false) {
-            return Err(ConfigError::Conflict);
-        }
-
         let report = validate(new_config);
         if !report.errors.is_empty() {
             return Err(ConfigError::Validation(report.errors));
         }
 
-        self.write_and_apply(new_config.clone(), health_from_warnings(report.warnings))
+        let toml_str = toml::to_string_pretty(new_config)
+            .map_err(|e| ConfigError::Io(std::io::Error::other(e)))?;
+        let new_hash = hash_bytes(toml_str.as_bytes());
+        let health = health_from_warnings(report.warnings);
+
+        let mut last_hash = lock(&self.last_hash);
+        if !force
+            && let Ok(bytes) = fs::read(&self.path)
+            && *last_hash != Some(hash_bytes(&bytes))
+        {
+            return Err(ConfigError::Conflict);
+        }
+
+        Self::atomic_write(Path::new(&self.path), toml_str.as_bytes())?;
+        self.config.store(Arc::new(new_config.clone()));
+        *last_hash = Some(new_hash);
+        drop(last_hash);
+
+        self.set_health(health);
+        Ok(())
     }
 
     pub fn backup_and_reset(&self) -> Result<(), ConfigError> {
@@ -279,7 +295,11 @@ impl ConfigManager {
                     continue;
                 }
 
-                while rx.recv_timeout(DEBOUNCE_WINDOW).is_ok() {}
+                for _ in 0..MAX_DEBOUNCE_DRAINS {
+                    if rx.recv_timeout(DEBOUNCE_WINDOW).is_err() {
+                        break;
+                    }
+                }
 
                 if !manager.get().behavior.auto_reload_config {
                     continue;

@@ -190,3 +190,19 @@ fn test_watch_creates_missing_parent_dir() {
     ConfigManager::watch_for_changes(manager).expect("watch_for_changes should succeed");
     assert!(config_path.parent().unwrap().exists());
 }
+
+#[test]
+fn test_reload_recovers_from_invalid_to_valid() {
+    let (_dir, path, manager) = setup_manager("[appearance]\ncolumns = 4\n");
+    assert!(matches!(manager.health(), ConfigHealth::Valid));
+
+    fs::write(&path, "broken = [unclosed").expect("write invalid");
+    assert!(manager.reload().is_err());
+    assert!(matches!(manager.health(), ConfigHealth::Invalid { .. }));
+    assert_eq!(manager.get().appearance.columns, 4);
+
+    fs::write(&path, "[appearance]\ncolumns = 5\n").expect("write valid");
+    manager.reload().expect("valid config should recover");
+    assert!(matches!(manager.health(), ConfigHealth::Valid));
+    assert_eq!(manager.get().appearance.columns, 5);
+}

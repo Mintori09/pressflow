@@ -52,7 +52,11 @@ fn format_location(line: Option<usize>, col: Option<usize>) -> String {
 }
 
 fn offset_to_line_col(content: &str, offset: usize) -> (usize, usize) {
-    let prefix = &content[..offset.min(content.len())];
+    let mut end = offset.min(content.len());
+    while end > 0 && !content.is_char_boundary(end) {
+        end -= 1;
+    }
+    let prefix = &content[..end];
     let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
     let col = prefix
         .rsplit_once('\n')
@@ -82,4 +86,21 @@ pub enum KeyBindingError {
 
     #[error("Unknown key '<{0}>'")]
     UnknownKey(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offset_to_line_col_handles_multibyte_utf8_and_mid_char_offset() {
+        let content = "label = \"Xin chào\"\ninvalid = [";
+        let line_two_start = content.find("invalid").unwrap();
+        assert_eq!(offset_to_line_col(content, line_two_start), (2, 1));
+        // Mid-char byte inside 'à' should floor cleanly without panicking.
+        let mid_char = content.find('à').unwrap() + 1;
+        let (line, col) = offset_to_line_col(content, mid_char);
+        assert_eq!(line, 1);
+        assert!(col > 1);
+    }
 }

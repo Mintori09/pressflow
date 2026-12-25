@@ -62,7 +62,7 @@ pub enum CheatsheetIdleMode {
     Invisible,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AppearanceConfig {
     pub header_mode: HeaderMode,
