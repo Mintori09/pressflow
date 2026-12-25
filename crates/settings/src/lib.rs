@@ -118,7 +118,7 @@ pub fn sync_tree_model(
     prefs.set_duplicate_count(state.duplicate_count);
 }
 
-pub(super) fn read_ui_into_config(prefs: &ui::PreferencesWindow, state: &mut SettingsState) {
+pub(crate) fn read_ui_into_config(prefs: &ui::PreferencesWindow, state: &mut SettingsState) {
     let app = &mut state.config.appearance;
     app.header_mode = match prefs.get_header_mode().as_str() {
         "integrated" => HeaderMode::Integrated,

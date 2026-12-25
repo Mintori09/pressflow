@@ -107,7 +107,7 @@ impl SettingsState {
     fn refresh_flat_row_or_rebuild(
         &mut self,
         row_idx: i32,
-        update: impl FnOnce(&mut crate::settings::state::FlatChordRow),
+        update: impl FnOnce(&mut crate::state::FlatChordRow),
     ) {
         if self.search_query.trim().is_empty()
             && let Ok(idx) = usize::try_from(row_idx)

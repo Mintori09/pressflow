@@ -3773,6 +3773,7 @@ dependencies = [
  "notify",
  "serde",
  "serde_json",
+ "settings",
  "slint",
  "tokio",
  "toml",
@@ -4241,6 +4242,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "settings"
+version = "0.1.0"
+dependencies = [
+ "config",
+ "indexmap",
+ "serde",
+ "slint",
+ "toml",
+ "ui",
 ]
 
 [[package]]
