@@ -21,14 +21,9 @@ fn format_warnings(config: &config::model::Config) -> Vec<String> {
 }
 
 fn spawn_xdg_open(path: String) {
-    std::thread::spawn(move || {
-        match std::process::Command::new("xdg-open").arg(&path).spawn() {
-            Ok(mut child) => {
-                let _ = child.wait();
-            }
-            Err(err) => eprintln!("Failed to open config file with xdg-open: {err}"),
-        }
-    });
+    if let Err(err) = std::process::Command::new("xdg-open").arg(&path).spawn() {
+        eprintln!("Failed to open config file with xdg-open: {err}");
+    }
 }
 
 fn save_from_ui(

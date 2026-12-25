@@ -336,6 +336,43 @@ mod tests {
     }
 
     #[test]
+    fn uds_server_handles_concurrent_status_requests() {
+        let dir = std::env::temp_dir().join(format!(
+            "pressflow-uds-conc-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let sock_path = dir.join("pressflow.sock");
+        let (tx, _rx) = calloop::channel::channel::<DaemonEvent>();
+
+        spawn_uds_server_at(sock_path.clone(), tx);
+
+        for _ in 0..20 {
+            if sock_path.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let p = sock_path.clone();
+                std::thread::spawn(move || send_socket_command(&p, IpcCommand::Status))
+            })
+            .collect();
+
+        for h in handles {
+            let resp = h.join().expect("thread should not panic").unwrap();
+            assert_eq!(resp, "running");
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn default_socket_runtime_respects_xdg_and_fallback() {
         let prev = std::env::var_os("XDG_RUNTIME_DIR");
 

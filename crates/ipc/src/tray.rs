@@ -96,8 +96,10 @@ pub fn spawn_tray(tx: Sender<DaemonEvent>) {
     std::thread::spawn(move || {
         zbus::block_on(async move {
             let tray = PressflowTray { tx };
-            let _handle = tray.spawn().await;
-            std::future::pending::<()>().await;
+            match tray.spawn().await {
+                Ok(_handle) => std::future::pending::<()>().await,
+                Err(err) => eprintln!("Failed to spawn system tray: {err}"),
+            }
         });
     });
 }

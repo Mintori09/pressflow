@@ -96,7 +96,7 @@ impl DaemonService {
 
 pub fn spawn_dbus_server(tx: Sender<DaemonEvent>) {
     std::thread::spawn(move || {
-        let _ = zbus::block_on(async move {
+        if let Err(err) = zbus::block_on(async move {
             let service = DaemonService { tx };
             let _conn = zbus::connection::Builder::session()
                 .name(DBUS_NAME)
@@ -105,7 +105,9 @@ pub fn spawn_dbus_server(tx: Sender<DaemonEvent>) {
                 .await?;
             std::future::pending::<()>().await;
             Ok::<(), zbus::Error>(())
-        });
+        }) {
+            eprintln!("Failed to start D-Bus server: {err}");
+        }
     });
 }
 

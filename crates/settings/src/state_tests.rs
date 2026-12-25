@@ -193,3 +193,83 @@ fn empty_state() -> SettingsState {
         state.set_type(0, "Command");
         assert!(!state.has_unsaved_changes);
     }
+
+    #[test]
+    fn test_move_node_to_parent_rejects_duplicate_key_and_preserves_state() {
+        let mut config = Config::default();
+        config.keys.clear();
+        let ka = KeyBinding::parse("a").unwrap();
+        let kb = KeyBinding::parse("b").unwrap();
+        let kx = KeyBinding::parse("x").unwrap();
+
+        let make_action = |label: &str| {
+            ChordNode::Action(ActionNode {
+                command: format!("echo {label}"),
+                label: label.to_string(),
+                options: ActionOptions::default(),
+            })
+        };
+
+        let mut group_a = indexmap::IndexMap::new();
+        group_a.insert(kx.clone(), make_action("FromA"));
+        let mut group_b = indexmap::IndexMap::new();
+        group_b.insert(kx.clone(), make_action("InB"));
+
+        config.keys.insert(
+            ka.clone(),
+            ChordNode::Group(config::model::GroupNode {
+                label: "GroupA".to_string(),
+                children: group_a,
+            }),
+        );
+        config.keys.insert(
+            kb.clone(),
+            ChordNode::Group(config::model::GroupNode {
+                label: "GroupB".to_string(),
+                children: group_b,
+            }),
+        );
+
+        let mut state = SettingsState::from_config(&config, ConfigHealth::Valid, vec![]);
+        let expanded_before = state.expanded_paths.clone();
+
+        let src_row = state
+            .flat_rows
+            .iter()
+            .position(|r| !r.is_group && r.label == "FromA")
+            .unwrap() as i32;
+        let b_row = state
+            .flat_rows
+            .iter()
+            .position(|r| r.is_group && r.key == "b")
+            .unwrap() as i32;
+
+        let b_row_top: f32 = SettingsState::TOP_PAD
+            + state.flat_rows[..b_row as usize]
+                .iter()
+                .filter(|r| r.visible && r.matches_filter)
+                .map(|r| {
+                    if r.is_group_footer {
+                        SettingsState::FOOTER_H
+                    } else {
+                        SettingsState::ROW_H
+                    }
+                })
+                .sum::<f32>();
+        let y_mid_b = b_row_top + SettingsState::ROW_H / 2.0;
+        let moved = state.drag_drop_at(src_row, b_row, y_mid_b);
+        assert!(!moved, "duplicate key in destination group must fail");
+        assert_eq!(state.expanded_paths, expanded_before);
+
+        match state.config.keys.get(&ka) {
+            Some(ChordNode::Group(g)) => assert!(g.children.contains_key(&kx)),
+            _ => panic!("expected GroupA"),
+        }
+        match state.config.keys.get(&kb) {
+            Some(ChordNode::Group(g)) => match g.children.get(&kx) {
+                Some(ChordNode::Action(a)) => assert_eq!(a.label, "InB"),
+                _ => panic!("expected InB action"),
+            },
+            _ => panic!("expected GroupB"),
+        }
+    }

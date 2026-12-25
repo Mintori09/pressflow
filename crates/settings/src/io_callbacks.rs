@@ -104,6 +104,12 @@ fn pick_import_file() -> Result<Option<PathBuf>, &'static str> {
 
 fn read_import_file(path: &Path) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|err| format!("Failed to read file: {err}"))?;
+    if let Ok(meta) = file.metadata()
+        && meta.is_file()
+        && meta.len() > MAX_IMPORT_FILE_BYTES
+    {
+        return Err("File too large (max 5 MB)".to_string());
+    }
     let mut buf = Vec::new();
     file.take(MAX_IMPORT_FILE_BYTES + 1)
         .read_to_end(&mut buf)
@@ -628,6 +634,16 @@ mod tests {
 
         let _ = std::fs::remove_file(&ok_path);
         let _ = std::fs::remove_file(&big_path);
+    }
+
+    #[test]
+    fn read_import_file_rejects_invalid_utf8() {
+        let dir = std::env::temp_dir();
+        let bad_path = dir.join(format!("pressflow-import-bad-{}.toml", std::process::id()));
+        std::fs::write(&bad_path, [0xff, 0xfe, 0x00]).unwrap();
+        let err = read_import_file(&bad_path).unwrap_err();
+        assert!(err.contains("not valid UTF-8"), "unexpected error: {err}");
+        let _ = std::fs::remove_file(&bad_path);
     }
 
     #[test]
