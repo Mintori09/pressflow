@@ -6,6 +6,8 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+calloop.workspace = true
+calloop-wayland-source = "0.4.2"
 config = { path = "../config" }
 pressflow-core = { package = "core", path = "../core" }
 smithay-client-toolkit = "0.21.1"
