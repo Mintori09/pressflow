@@ -24,6 +24,7 @@ authors = ["mintori"]
 [workspace.dependencies]
 indexmap = { version = "2.14.2", features = ["serde"] }
 thiserror = "2.0.21"
+toml = { version = "1.2.3", features = ["preserve_order"] }
 
 [profile.dev]
 incremental = true
@@ -70,4 +71,4 @@ slint = { version = "1.19.1", features = [
   "unstable-winit-030",
 ] }
 tokio = { version = "1.54.1", features = ["full"] }
-toml = { version = "1.2.2", features = ["preserve_order"] }
+toml.workspace = true

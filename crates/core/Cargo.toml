@@ -9,4 +9,9 @@ authors.workspace = true
 doctest = false
 
 [dependencies]
+config = { path = "../config" }
+indexmap.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

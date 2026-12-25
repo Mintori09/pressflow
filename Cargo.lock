@@ -897,7 +897,10 @@ dependencies = [
 name = "core"
 version = "0.1.0"
 dependencies = [
+ "config",
+ "indexmap",
  "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
