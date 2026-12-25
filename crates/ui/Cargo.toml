@@ -6,6 +6,8 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+config = { path = "../config" }
+pressflow-core = { package = "core", path = "../core" }
 image = { version = "0.25.10", default-features = false, features = [
   "png",
   "jpeg",

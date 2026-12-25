@@ -5053,6 +5053,8 @@ dependencies = [
 name = "ui"
 version = "0.1.0"
 dependencies = [
+ "config",
+ "core",
  "i-slint-backend-testing",
  "image",
  "resvg 0.51.0",
