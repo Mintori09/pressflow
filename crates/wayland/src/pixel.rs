@@ -1,14 +1,4 @@
-pub fn swizzle_rgba_to_bgra(buf: &mut [u8]) {
-    let (chunks, remainder) = buf.as_chunks_mut::<4>();
-    debug_assert!(
-        remainder.is_empty(),
-        "RGBA buffer length ({}) must be a multiple of 4",
-        buf.len()
-    );
-    for px in chunks {
-        px.swap(0, 2);
-    }
-}
+pub use pressflow_core::backend::swizzle_rgba_to_bgra;
 
 pub fn clear_transparent(buf: &mut [u8]) {
     buf.fill(0);

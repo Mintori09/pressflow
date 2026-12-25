@@ -70,7 +70,6 @@ pub trait DisplayBackend {
     fn hide(&mut self) -> Result<(), BackendError>;
     fn is_visible(&self) -> bool;
 
-    /// Draws into the backend pixel buffer. The `usize` argument is the row stride in bytes.
     fn draw_with_buffer<F>(&mut self, width: u32, height: u32, f: F) -> Result<(), BackendError>
     where
         F: FnOnce(&mut [u8], usize) -> Result<(), BackendError>;
@@ -83,6 +82,18 @@ pub trait DisplayBackend {
 
     fn scale_factor(&self) -> f64 {
         1.0
+    }
+}
+
+pub fn swizzle_rgba_to_bgra(buf: &mut [u8]) {
+    let (chunks, remainder) = buf.as_chunks_mut::<4>();
+    debug_assert!(
+        remainder.is_empty(),
+        "RGBA buffer length ({}) must be a multiple of 4",
+        buf.len()
+    );
+    for px in chunks {
+        px.swap(0, 2);
     }
 }
 
@@ -196,5 +207,12 @@ mod tests {
         };
         assert!(rect.contains(i32::MAX, 0));
         assert!(!rect.contains(i32::MAX - 11, 0));
+    }
+
+    #[test]
+    fn swizzles_rgba_to_bgra_in_place() {
+        let mut buf = [0x11, 0x22, 0x33, 0xFF, 0xAA, 0xBB, 0xCC, 0x80];
+        swizzle_rgba_to_bgra(&mut buf);
+        assert_eq!(buf, [0x33, 0x22, 0x11, 0xFF, 0xCC, 0xBB, 0xAA, 0x80]);
     }
 }

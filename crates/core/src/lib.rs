@@ -5,7 +5,7 @@ pub mod state;
 
 pub use backend::{
     BackendError, BackendType, DisplayBackend, EnvironmentDetector, InputEvent, KeyboardMode,
-    MonitorRect, SurfaceGeometry, SurfacePlacement,
+    MonitorRect, SurfaceGeometry, SurfacePlacement, swizzle_rgba_to_bgra,
 };
 pub use executor::{ActionExecutor, ExecutionError, ExecutionOutcome};
 pub use presenter::{
