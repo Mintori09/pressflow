@@ -1036,7 +1036,10 @@ dependencies = [
  "config",
  "core",
  "ipc",
+ "slint",
  "thiserror 2.0.21",
+ "ui",
+ "wayland",
 ]
 
 [[package]]

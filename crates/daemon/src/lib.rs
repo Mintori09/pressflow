@@ -1,17 +1,20 @@
-use std::{
-    path::PathBuf,
-    process::{Child, Command},
-    sync::Arc,
-};
+mod action;
+mod state;
+
+use std::{path::PathBuf, sync::Arc};
 
 use calloop::EventLoop;
 use config::{ConfigHealth, ConfigManager, default_config_path};
-use pressflow_core::{StateEvent, StateMachine};
 use ipc::{
     dbus::{DaemonEvent, spawn_dbus_server},
     socket::{IpcCommand, default_socket_runtime, send_socket_command, spawn_uds_server},
     tray::spawn_tray,
 };
+use pressflow_core::StateEvent;
+use ui::{hud_platform::install_hud_platform, hud_runtime::HudRuntime};
+use wayland::{WaylandBackend, WaylandError, attach_to_calloop};
+
+pub use state::DaemonState;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DaemonError {
@@ -19,111 +22,35 @@ pub enum DaemonError {
     AlreadyRunning,
     #[error("failed to run daemon event loop: {0}")]
     Calloop(#[from] calloop::Error),
+    #[error("failed to initialize Wayland backend: {0}")]
+    Wayland(#[from] WaylandError),
+    #[error("failed to initialize HUD platform: {0}")]
+    Platform(String),
     #[error("failed to launch settings window: {0}")]
     Io(#[from] std::io::Error),
 }
 
-pub struct DaemonState {
-    config_manager: Arc<ConfigManager>,
-    state_machine: StateMachine,
-    running: bool,
-    settings_child: Option<Child>,
-}
-
-impl DaemonState {
-    pub fn new(config_manager: Arc<ConfigManager>) -> Self {
-        Self {
-            config_manager,
-            state_machine: StateMachine::new(),
-            running: true,
-            settings_child: None,
-        }
-    }
-
-    pub fn is_active(&self) -> bool {
-        self.state_machine.is_active()
-    }
-
-    pub fn is_running(&self) -> bool {
-        self.running
-    }
-
-    pub fn handle_event(&mut self, event: DaemonEvent) {
-        match event {
-            DaemonEvent::ToggleHud | DaemonEvent::ToggleHudContext => {
-                let cfg = self.config_manager.get();
-                let _effects = self.state_machine.handle(StateEvent::Toggle, &cfg);
-                if self.state_machine.is_active() {
-                    eprintln!("[daemon] HUD opened (toggle)");
-                } else {
-                    eprintln!("[daemon] HUD closed (toggle)");
-                }
-            }
-            DaemonEvent::ShowHud | DaemonEvent::ShowHudContext => {
-                let cfg = self.config_manager.get();
-                let _effects = self.state_machine.handle(StateEvent::Open, &cfg);
-                eprintln!("[daemon] HUD opened");
-            }
-            DaemonEvent::HideHud => {
-                let cfg = self.config_manager.get();
-                let _effects = self.state_machine.handle(StateEvent::Close, &cfg);
-                eprintln!("[daemon] HUD closed");
-            }
-            DaemonEvent::ReloadConfig => match self.config_manager.reload() {
-                Ok(()) => eprintln!("[daemon] config reloaded"),
-                Err(err) => eprintln!("[daemon] config reload failed: {err}"),
-            },
-            DaemonEvent::OpenPreferences => self.open_preferences_subprocess(),
-            DaemonEvent::Quit => {
-                eprintln!("[daemon] quitting");
-                self.running = false;
-            }
-            DaemonEvent::RepeatLast { reply }
-            | DaemonEvent::OpenGroupPath { reply, .. }
-            | DaemonEvent::RunActionPath { reply, .. } => {
-                if let Some(r_tx) = reply {
-                    let _ = r_tx.send(Err("not yet implemented".into()));
-                }
-            }
-            DaemonEvent::FaviconsReady
-            | DaemonEvent::DynamicResolved { .. }
-            | DaemonEvent::HandoffDone { .. } => {}
-        }
-    }
-
-    fn open_preferences_subprocess(&mut self) {
-        if let Some(child) = self.settings_child.as_mut() {
-            match child.try_wait() {
-                Ok(None) => return,
-                Ok(Some(_)) | Err(_) => {
-                    self.settings_child = None;
-                }
-            }
-        }
-
-        let exe = match std::env::current_exe() {
-            Ok(p) => p,
-            Err(err) => {
-                eprintln!("[daemon] failed to resolve current executable: {err}");
-                return;
-            }
-        };
-
-        match Command::new(exe).arg("settings").spawn() {
-            Ok(child) => self.settings_child = Some(child),
-            Err(err) => eprintln!("[daemon] failed to spawn settings window: {err}"),
-        }
-    }
-
-    pub fn reap_settings_child(&mut self) {
-        if let Some(child) = self.settings_child.as_mut() {
-            let _ = child.try_wait();
-        }
-    }
-}
-
 pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
     let sock_path = default_socket_runtime();
+    let lock_path = sock_path.with_extension("lock");
+    if let Some(parent) = lock_path.parent() {
+        std::fs::create_dir_all(parent)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+        }
+    }
+    let _lock_file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)?;
+    match _lock_file.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Err(DaemonError::AlreadyRunning),
+        Err(std::fs::TryLockError::Error(err)) => return Err(DaemonError::Io(err)),
+    }
 
     if let Ok(resp) = send_socket_command(&sock_path, IpcCommand::Status)
         && resp == "running"
@@ -135,10 +62,19 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
     let path_str = resolved_path.to_string_lossy().into_owned();
     let config_manager = Arc::new(ConfigManager::new_or_fallback(&path_str));
 
-    config_manager.set_on_health_change(Arc::new(|health| match health {
-        ConfigHealth::Valid => eprintln!("[daemon] config health: valid"),
+    let (tx, rx) = calloop::channel::channel::<DaemonEvent>();
+    let health_tx = tx.clone();
+    config_manager.set_on_health_change(Arc::new(move |health| match health {
+        ConfigHealth::Valid => {
+            eprintln!("[daemon] config health: valid");
+            let _ = health_tx.send(DaemonEvent::ConfigChanged);
+        }
         ConfigHealth::ValidWithWarnings(warnings) => {
-            eprintln!("[daemon] config health: valid with {} warning(s)", warnings.len());
+            eprintln!(
+                "[daemon] config health: valid with {} warning(s)",
+                warnings.len()
+            );
+            let _ = health_tx.send(DaemonEvent::ConfigChanged);
         }
         ConfigHealth::Invalid {
             error,
@@ -154,8 +90,30 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
         eprintln!("[daemon] warning: config watcher failed to start: {err}");
     }
 
+    let mut backend = WaylandBackend::connect()?;
+    let conn = backend.connection();
+    let event_queue = backend
+        .take_event_queue()
+        .expect("fresh WaylandBackend must have an event queue");
+
+    let window = install_hud_platform().map_err(|err| DaemonError::Platform(err.to_string()))?;
+    let initial_cfg = config_manager.get();
+    let hud = HudRuntime::new(window, &initial_cfg)
+        .map_err(|err| DaemonError::Platform(err.to_string()))?;
+
     let mut event_loop: EventLoop<'_, DaemonState> = EventLoop::try_new()?;
-    let (tx, rx) = calloop::channel::channel::<DaemonEvent>();
+    let (state_tx, state_rx) = calloop::channel::channel::<StateEvent>();
+
+    let submit_tx = state_tx.clone();
+    let cancel_tx = state_tx;
+    hud.bind_input_callbacks(
+        move |text| {
+            let _ = submit_tx.send(StateEvent::InputSubmitted(text));
+        },
+        move || {
+            let _ = cancel_tx.send(StateEvent::InputCancelled);
+        },
+    );
 
     event_loop
         .handle()
@@ -164,23 +122,41 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
                 state.handle_event(daemon_event);
             }
         })
-        .expect("failed to register daemon event channel");
+        .map_err(|err| DaemonError::Calloop(err.error))?;
+
+    event_loop
+        .handle()
+        .insert_source(state_rx, |event, _, state| {
+            if let calloop::channel::Event::Msg(state_event) = event {
+                state.handle_state_event(state_event);
+            }
+        })
+        .map_err(|err| DaemonError::Calloop(err.error))?;
+
+    attach_to_calloop(conn, event_queue, &event_loop.handle(), |input_event, state| {
+        state.handle_input_event(input_event);
+    })?;
 
     spawn_uds_server(tx.clone());
     spawn_dbus_server(tx.clone());
     spawn_tray(tx);
 
-    let mut state = DaemonState::new(config_manager);
+    let mut state = DaemonState::with_runtime(config_manager, backend, hud);
     eprintln!("[daemon] pressflow daemon started (config: {path_str})");
 
     while state.is_running() {
         event_loop.dispatch(None, &mut state)?;
+        let handle = event_loop.handle();
+        state.apply_pending_timers(&handle);
     }
 
     if let Err(err) = std::fs::remove_file(&sock_path)
         && err.kind() != std::io::ErrorKind::NotFound
     {
-        eprintln!("[daemon] warning: failed to remove socket {}: {err}", sock_path.display());
+        eprintln!(
+            "[daemon] warning: failed to remove socket {}: {err}",
+            sock_path.display()
+        );
     }
     state.reap_settings_child();
 
@@ -190,6 +166,8 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::action::{execute_action_command, interpolate_shell_param};
+    use config::model::ActionNode;
     use ipc::socket::spawn_uds_server_at;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -231,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn handle_event_run_action_path_replies_immediately_with_err() {
+    fn handle_event_run_action_path_replies_err_when_missing() {
         let mut state = test_state();
         let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
 
@@ -241,7 +219,146 @@ mod tests {
         });
 
         let res = r_rx.recv_timeout(Duration::from_millis(50));
-        assert!(matches!(res, Ok(Err(msg)) if msg == "not yet implemented"));
+        assert!(matches!(res, Ok(Err(msg)) if msg.contains("no action found")));
+    }
+
+    #[test]
+    fn handle_event_repeat_last_replies_err_when_empty() {
+        let mut state = test_state();
+        let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
+
+        state.handle_event(DaemonEvent::RepeatLast { reply: Some(r_tx) });
+
+        let res = r_rx.recv_timeout(Duration::from_millis(50));
+        assert!(matches!(res, Ok(Err(msg)) if msg == "no previous action"));
+    }
+
+    #[test]
+    fn handle_event_open_group_path_rejects_empty_and_missing_group() {
+        let mut state = test_state();
+        let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
+
+        state.handle_event(DaemonEvent::OpenGroupPath {
+            keys: "".into(),
+            toggle: false,
+            reply: Some(r_tx),
+        });
+        let res = r_rx.recv_timeout(Duration::from_millis(50));
+        assert!(matches!(res, Ok(Err(msg)) if msg == "empty key path"));
+
+        let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::OpenGroupPath {
+            keys: "a".into(),
+            toggle: false,
+            reply: Some(r_tx),
+        });
+        let res = r_rx.recv_timeout(Duration::from_millis(50));
+        assert!(matches!(res, Ok(Err(msg)) if msg.contains("no group found")));
+        assert!(!state.is_active());
+    }
+
+    #[test]
+    fn interpolate_shell_param_replaces_both_placeholders_with_positional_arg() {
+        assert_eq!(
+            interpolate_shell_param("echo {input:Name}-{input}"),
+            "echo \"${1}\"-\"${1}\""
+        );
+        assert_eq!(
+            interpolate_shell_param("echo {input:Msg}"),
+            "echo \"${1}\""
+        );
+        assert_eq!(
+            interpolate_shell_param(r#"xdg-open "https://example.com/?q={input:Search}""#),
+            r#"xdg-open "https://example.com/?q=${1}""#
+        );
+        assert_eq!(
+            interpolate_shell_param("echo '{input}'"),
+            "echo ''\"${1}\"''"
+        );
+        assert_eq!(interpolate_shell_param(r#"echo \{input}"#), r#"echo \{input}"#);
+        assert_eq!(
+            interpolate_shell_param(r#"echo "\{input}""#),
+            r#"echo "\{input}""#
+        );
+    }
+
+    #[test]
+    fn execute_action_command_rejects_non_cmd_prefix() {
+        let action = ActionNode {
+            command: "wm:focus_left".into(),
+            label: "Focus Left".into(),
+            options: Default::default(),
+        };
+        let err = execute_action_command(&action, None).unwrap_err();
+        assert!(err.contains("unsupported action prefix"));
+    }
+
+    #[test]
+    fn handle_event_repeat_last_blocks_ask_action() {
+        let mut state = test_state();
+        let action = ActionNode {
+            command: "cmd:true".into(),
+            label: "Confirm Test".into(),
+            options: config::model::ActionOptions {
+                ask: true,
+                ..Default::default()
+            },
+        };
+        state.apply_effects(vec![pressflow_core::StateEffect::ExecuteAction {
+            action,
+            input: None,
+        }]);
+
+        let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::RepeatLast { reply: Some(r_tx) });
+        let res = r_rx.recv_timeout(Duration::from_millis(50));
+        assert!(matches!(res, Ok(Err(msg)) if msg.contains("requires interactive confirmation")));
+    }
+
+    #[test]
+    fn handle_event_open_group_path_toggle_switches_then_closes() {
+        let toml = r#"
+[keys.w]
+label = "Window"
+a = ["cmd:true", "A"]
+
+[keys.m]
+label = "Media"
+b = ["cmd:true", "B"]
+"#;
+        let path = temp_socket_path("toggle-groups").with_extension("toml");
+        std::fs::write(&path, toml).unwrap();
+        let cfg_mgr = Arc::new(ConfigManager::new_or_fallback(path.to_str().unwrap()));
+        let mut state = DaemonState::new(cfg_mgr);
+
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::OpenGroupPath {
+            keys: "w".into(),
+            toggle: false,
+            reply: Some(tx),
+        });
+        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(state.is_active());
+
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::OpenGroupPath {
+            keys: "m".into(),
+            toggle: true,
+            reply: Some(tx),
+        });
+        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(state.is_active());
+
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::OpenGroupPath {
+            keys: "m".into(),
+            toggle: true,
+            reply: Some(tx),
+        });
+        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(!state.is_active());
+
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
@@ -268,7 +385,6 @@ mod tests {
             send_socket_command(&sock_path, IpcCommand::Status).unwrap(),
             "running"
         );
-
         assert_eq!(
             send_socket_command(&sock_path, IpcCommand::Show).unwrap(),
             "OK"

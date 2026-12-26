@@ -10,4 +10,7 @@ calloop.workspace = true
 config = { path = "../config" }
 pressflow_core = { package = "core", path = "../core" }
 ipc = { path = "../ipc" }
+slint.workspace = true
 thiserror.workspace = true
+ui = { path = "../ui" }
+wayland = { path = "../wayland" }
