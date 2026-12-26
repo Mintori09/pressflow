@@ -14,6 +14,8 @@ pub enum DaemonEvent<T = ()> {
     ShowHudContext,
     HideHud,
     ReloadConfig,
+    /// Config file changed on disk and was reloaded by the watcher.
+    ConfigChanged,
     Quit,
     /// Background favicon download wrote new icons; refresh the HUD.
     FaviconsReady,
