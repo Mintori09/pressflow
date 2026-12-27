@@ -31,9 +31,8 @@ pub fn parse_import_toml(raw: &str) -> Result<IndexMap<KeyBinding, ChordNode>, S
         }
         return Ok(cfg.keys);
     }
-    let keys: IndexMap<KeyBinding, ChordNode> = table
-        .try_into()
-        .map_err(|e| format!("Invalid TOML: {e}"))?;
+    let keys: IndexMap<KeyBinding, ChordNode> =
+        table.try_into().map_err(|e| format!("Invalid TOML: {e}"))?;
     if keys.is_empty() {
         return Err("No keys found in imported config".to_string());
     }

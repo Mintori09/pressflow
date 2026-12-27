@@ -44,7 +44,7 @@ jobs:
         run: cargo test --all-targets
 
   msrv:
-    name: MSRV (1.91)
+    name: MSRV (1.95)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,7 +57,7 @@ jobs:
             libxkbcommon-dev \
             pkg-config
 
-      - uses: dtolnay/rust-toolchain@1.91
+      - uses: dtolnay/rust-toolchain@1.95
 
       - uses: Swatinem/rust-cache@v2
 

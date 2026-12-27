@@ -179,7 +179,9 @@ fn smoke_renders_all_layouts_and_modes() {
                 "expected non-zero pixel buffer for mode {name}"
             );
             assert!(
-                backend.last_geometry.is_some_and(|g| g.width > 0 && g.height > 0),
+                backend
+                    .last_geometry
+                    .is_some_and(|g| g.width > 0 && g.height > 0),
                 "expected valid geometry for mode {name}"
             );
         });
@@ -225,7 +227,10 @@ fn key_event_text_maps_special_and_char_keys() {
         Some(SharedString::from(Key::Backspace))
     );
     assert_eq!(
-        key_event_text(&KeyBinding::new(KeyModifiers::default(), KeyCode::Enter), None),
+        key_event_text(
+            &KeyBinding::new(KeyModifiers::default(), KeyCode::Enter),
+            None
+        ),
         Some(SharedString::from(Key::Return))
     );
     assert_eq!(
@@ -250,7 +255,10 @@ fn key_event_text_maps_special_and_char_keys() {
         None
     );
     assert_eq!(
-        key_event_text(&KeyBinding::new(KeyModifiers::default(), KeyCode::Enter), Some("\r")),
+        key_event_text(
+            &KeyBinding::new(KeyModifiers::default(), KeyCode::Enter),
+            Some("\r")
+        ),
         Some(SharedString::from(Key::Return))
     );
     assert_eq!(

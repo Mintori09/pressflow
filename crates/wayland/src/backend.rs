@@ -302,9 +302,7 @@ impl DisplayBackend for WaylandBackend {
         self.state.visible = true;
         let was_created = self.state.layer_surface.is_none();
         let _ = self.state.ensure_layer_surface()?;
-        if !was_created
-            && let Some(layer) = &self.state.layer_surface
-        {
+        if !was_created && let Some(layer) = &self.state.layer_surface {
             let lp = map_placement(self.state.placement);
             layer.set_anchor(lp.anchor);
             layer.set_margin(lp.top, lp.right, lp.bottom, lp.left);
@@ -365,4 +363,3 @@ impl DisplayBackend for WaylandBackend {
         self.state.scale.factor_f64()
     }
 }
-

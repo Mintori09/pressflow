@@ -11,7 +11,11 @@ pub(crate) use lookup::{
 };
 
 impl StateMachine {
-    pub(crate) fn on_input_event(&mut self, event: InputEvent, config: &Config) -> Vec<StateEffect> {
+    pub(crate) fn on_input_event(
+        &mut self,
+        event: InputEvent,
+        config: &Config,
+    ) -> Vec<StateEffect> {
         match event {
             InputEvent::SurfaceClosed => self.close(),
             InputEvent::KeyPress {
@@ -47,7 +51,14 @@ impl StateMachine {
                 sticky,
                 cheatsheet_visible,
                 ..
-            } => self.on_active_key_press(path, sticky, cheatsheet_visible, binding, is_repeat, config),
+            } => self.on_active_key_press(
+                path,
+                sticky,
+                cheatsheet_visible,
+                binding,
+                is_repeat,
+                config,
+            ),
             SessionState::Confirm {
                 path,
                 action,
@@ -78,7 +89,14 @@ impl StateMachine {
             .and_then(|m| m.get(&binding))
             .cloned();
         if let Some(node) = matched {
-            return self.handle_matched_node(path, sticky, cheatsheet_visible, binding, node, config);
+            return self.handle_matched_node(
+                path,
+                sticky,
+                cheatsheet_visible,
+                binding,
+                node,
+                config,
+            );
         }
 
         self.handle_unmatched_key(path, sticky, cheatsheet_visible, binding, config)
@@ -204,9 +222,7 @@ impl StateMachine {
         let allow_shift_only = !binding.modifiers.has_non_shift();
 
         match binding.code {
-            KeyCode::Enter if no_modifiers => {
-                self.finish_action(path, None, action, input, config)
-            }
+            KeyCode::Enter if no_modifiers => self.finish_action(path, None, action, input, config),
             KeyCode::Char('y' | 'Y') if allow_shift_only => {
                 self.finish_action(path, None, action, input, config)
             }
@@ -329,7 +345,9 @@ impl StateMachine {
                 action,
             };
             effects.push(StateEffect::CancelCheatsheetTimer);
-            effects.push(StateEffect::ScheduleWatchdogTimer(watchdog_duration(config)));
+            effects.push(StateEffect::ScheduleWatchdogTimer(watchdog_duration(
+                config,
+            )));
             effects.push(StateEffect::RenderHud);
             return effects;
         }
@@ -342,7 +360,9 @@ impl StateMachine {
             effects.push(StateEffect::HideHud);
         } else {
             self.set_active_state(path, true, default_cheatsheet_visible(config), None, config);
-            effects.push(StateEffect::ScheduleWatchdogTimer(watchdog_duration(config)));
+            effects.push(StateEffect::ScheduleWatchdogTimer(watchdog_duration(
+                config,
+            )));
             maybe_schedule_cheatsheet_timer(&mut effects, config);
             effects.push(StateEffect::RenderHud);
         }

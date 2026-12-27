@@ -56,7 +56,11 @@ pub fn build_wpctl_args(op: VolumeAction) -> Vec<String> {
             format!("{n}%"),
         ],
         VolumeAction::ToggleMute => {
-            vec!["set-mute".into(), DEFAULT_WPCTL_SINK.into(), "toggle".into()]
+            vec![
+                "set-mute".into(),
+                DEFAULT_WPCTL_SINK.into(),
+                "toggle".into(),
+            ]
         }
         VolumeAction::Mute => vec!["set-mute".into(), DEFAULT_WPCTL_SINK.into(), "1".into()],
         VolumeAction::Unmute => vec!["set-mute".into(), DEFAULT_WPCTL_SINK.into(), "0".into()],
@@ -88,8 +92,16 @@ pub fn build_pactl_args(op: VolumeAction) -> Vec<String> {
                 "toggle".into(),
             ]
         }
-        VolumeAction::Mute => vec!["set-sink-mute".into(), DEFAULT_PACTL_SINK.into(), "1".into()],
-        VolumeAction::Unmute => vec!["set-sink-mute".into(), DEFAULT_PACTL_SINK.into(), "0".into()],
+        VolumeAction::Mute => vec![
+            "set-sink-mute".into(),
+            DEFAULT_PACTL_SINK.into(),
+            "1".into(),
+        ],
+        VolumeAction::Unmute => vec![
+            "set-sink-mute".into(),
+            DEFAULT_PACTL_SINK.into(),
+            "0".into(),
+        ],
     }
 }
 

@@ -10,10 +10,7 @@ fn detect_session_prefers_wayland_over_x11() {
         detect_session_from_env(Some("  "), Some(":0")),
         SessionKind::X11
     );
-    assert_eq!(
-        detect_session_from_env(None, Some(":0")),
-        SessionKind::X11
-    );
+    assert_eq!(detect_session_from_env(None, Some(":0")), SessionKind::X11);
     assert_eq!(detect_session_from_env(None, None), SessionKind::Unknown);
     assert_eq!(
         detect_session_from_env(Some(""), Some("  ")),
@@ -108,7 +105,9 @@ fn build_key_args_for_wtype_and_xdotool() {
     let combo = parse_key_combo("Ctrl+Shift+C").unwrap();
     assert_eq!(
         build_wtype_key_args(&combo),
-        vec!["-M", "ctrl", "-M", "shift", "-k", "c", "-m", "shift", "-m", "ctrl"]
+        vec![
+            "-M", "ctrl", "-M", "shift", "-k", "c", "-m", "shift", "-m", "ctrl"
+        ]
     );
     assert_eq!(
         build_xdotool_key_args(&combo),

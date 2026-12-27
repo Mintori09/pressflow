@@ -165,10 +165,20 @@ pub fn compute_drop_target(
 
     if row.is_group {
         if rel < ZONE_BEFORE_RATIO {
-            return Some(DropTarget::new(hit_idx, DropZone::Before, row.indent, y_top));
+            return Some(DropTarget::new(
+                hit_idx,
+                DropZone::Before,
+                row.indent,
+                y_top,
+            ));
         } else if rel <= ZONE_AFTER_RATIO {
             let target_indent = (row.indent + 1).min(MAX_VISUAL_INDENT);
-            return Some(DropTarget::new(hit_idx, DropZone::Into, target_indent, -1.0));
+            return Some(DropTarget::new(
+                hit_idx,
+                DropZone::Into,
+                target_indent,
+                -1.0,
+            ));
         } else {
             return Some(DropTarget::new(
                 hit_idx,
@@ -181,7 +191,12 @@ pub fn compute_drop_target(
 
     // Regular action row
     if rel < 0.5 {
-        Some(DropTarget::new(hit_idx, DropZone::Before, row.indent, y_top))
+        Some(DropTarget::new(
+            hit_idx,
+            DropZone::Before,
+            row.indent,
+            y_top,
+        ))
     } else {
         let next_visible_indent = visible_rects
             .get(hit_pos + 1)

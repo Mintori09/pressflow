@@ -91,9 +91,11 @@ fn cancel_confirm_and_input_reschedule_cheatsheet_timer_when_delay_set() {
 
     sm.handle(key_press(KeyBinding::char('x')), &cfg);
     let cancel_confirm = sm.handle(key_press(KeyBinding::char('n')), &cfg);
-    assert!(cancel_confirm.contains(&StateEffect::ScheduleCheatsheetTimer(
-        Duration::from_millis(500)
-    )));
+    assert!(
+        cancel_confirm.contains(&StateEffect::ScheduleCheatsheetTimer(
+            Duration::from_millis(500)
+        ))
+    );
 
     sm.handle(key_press(KeyBinding::char('s')), &cfg);
     let cancel_input = sm.handle(StateEvent::InputCancelled, &cfg);
@@ -176,14 +178,24 @@ fn key_repeat_suppression_in_active_and_confirm() {
     let mut sm = StateMachine::new();
     sm.handle(StateEvent::Open, &cfg);
 
-    assert!(sm.handle(key_repeat(KeyBinding::char('t')), &cfg).is_empty());
+    assert!(
+        sm.handle(key_repeat(KeyBinding::char('t')), &cfg)
+            .is_empty()
+    );
 
     sm.handle(key_press(KeyBinding::char('x')), &cfg);
-    assert!(sm.handle(key_repeat(KeyBinding::char('y')), &cfg).is_empty());
+    assert!(
+        sm.handle(key_repeat(KeyBinding::char('y')), &cfg)
+            .is_empty()
+    );
 
     cfg.behavior.key_repeat_suppression = false;
     let effects = sm.handle(key_repeat(KeyBinding::char('y')), &cfg);
-    assert!(effects.iter().any(|e| matches!(e, StateEffect::ExecuteAction { .. })));
+    assert!(
+        effects
+            .iter()
+            .any(|e| matches!(e, StateEffect::ExecuteAction { .. }))
+    );
 }
 
 #[test]
@@ -192,7 +204,10 @@ fn open_at_rejects_action_leaf_and_watchdog_clamps_zero() {
     cfg.behavior.watchdog_timeout_secs = 0;
     let mut sm = StateMachine::new();
 
-    assert!(sm.handle(StateEvent::OpenAt(vec![KeyBinding::char('t')]), &cfg).is_empty());
+    assert!(
+        sm.handle(StateEvent::OpenAt(vec![KeyBinding::char('t')]), &cfg)
+            .is_empty()
+    );
     let effects = sm.handle(StateEvent::Open, &cfg);
     assert!(effects.contains(&StateEffect::ScheduleWatchdogTimer(Duration::from_secs(1))));
 }
@@ -203,7 +218,10 @@ fn ignored_events_return_empty() {
     let mut sm = StateMachine::new();
 
     assert!(sm.handle(key_press(KeyBinding::char('t')), &cfg).is_empty());
-    assert!(sm.handle(StateEvent::InputSubmitted("x".into()), &cfg).is_empty());
+    assert!(
+        sm.handle(StateEvent::InputSubmitted("x".into()), &cfg)
+            .is_empty()
+    );
     assert!(sm.handle(StateEvent::InputCancelled, &cfg).is_empty());
     assert!(sm.handle(StateEvent::CheatsheetTimeout, &cfg).is_empty());
 }

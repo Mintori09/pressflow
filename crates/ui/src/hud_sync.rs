@@ -99,9 +99,11 @@ fn sync_header_state(hud: &HudWindow, model: &HudViewModel) -> bool {
     changed |= set_str_if_changed(hud.get_prompt_hint().as_str(), &model.prompt_hint, |v| {
         hud.set_prompt_hint(v)
     });
-    changed |= set_str_if_changed(hud.get_error_message().as_str(), &model.error_message, |v| {
-        hud.set_error_message(v)
-    });
+    changed |= set_str_if_changed(
+        hud.get_error_message().as_str(),
+        &model.error_message,
+        |v| hud.set_error_message(v),
+    );
     changed |= set_bool_if_changed(hud.get_is_sticky(), model.is_sticky, |v| {
         hud.set_is_sticky(v)
     });
@@ -122,9 +124,11 @@ fn sync_compact_state(hud: &HudWindow, model: &HudViewModel) -> bool {
     changed |= set_str_if_changed(hud.get_compact_keys().as_str(), &model.compact_keys, |v| {
         hud.set_compact_keys(v)
     });
-    changed |= set_str_if_changed(hud.get_compact_label().as_str(), &model.compact_label, |v| {
-        hud.set_compact_label(v)
-    });
+    changed |= set_str_if_changed(
+        hud.get_compact_label().as_str(),
+        &model.compact_label,
+        |v| hud.set_compact_label(v),
+    );
     changed
 }
 
@@ -133,9 +137,11 @@ fn sync_confirm_state(hud: &HudWindow, model: &HudViewModel) -> bool {
     changed |= set_bool_if_changed(hud.get_is_confirm_mode(), model.is_confirm_mode, |v| {
         hud.set_is_confirm_mode(v)
     });
-    changed |= set_str_if_changed(hud.get_confirm_label().as_str(), &model.confirm_label, |v| {
-        hud.set_confirm_label(v)
-    });
+    changed |= set_str_if_changed(
+        hud.get_confirm_label().as_str(),
+        &model.confirm_label,
+        |v| hud.set_confirm_label(v),
+    );
     changed |= set_str_if_changed(
         hud.get_confirm_command().as_str(),
         &model.confirm_command,
@@ -147,9 +153,7 @@ fn sync_confirm_state(hud: &HudWindow, model: &HudViewModel) -> bool {
 fn sync_input_state(hud: &HudWindow, model: &HudViewModel) -> bool {
     let was_input = hud.get_is_input_mode();
     let mut changed = false;
-    changed |= set_bool_if_changed(was_input, model.is_input_mode, |v| {
-        hud.set_is_input_mode(v)
-    });
+    changed |= set_bool_if_changed(was_input, model.is_input_mode, |v| hud.set_is_input_mode(v));
     changed |= set_str_if_changed(hud.get_input_prompt().as_str(), &model.input_prompt, |v| {
         hud.set_input_prompt(v)
     });

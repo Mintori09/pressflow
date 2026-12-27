@@ -6,9 +6,9 @@ use pressflow_core::backend::{
     BackendError, DisplayBackend, InputEvent, SurfaceGeometry, SurfacePlacement,
 };
 use pressflow_core::presenter::{HudMode, HudViewModel};
-use slint::platform::{Key, WindowEvent};
-use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor};
 use slint::SharedString;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor};
+use slint::platform::{Key, WindowEvent};
 
 use crate::HudWindow;
 use crate::hud_platform::{sanitize_scale, set_window_physical_size_and_scale};
@@ -34,7 +34,10 @@ pub struct HudRuntime {
 }
 
 impl HudRuntime {
-    pub fn new(window: Rc<MinimalSoftwareWindow>, config: &Config) -> Result<Self, slint::PlatformError> {
+    pub fn new(
+        window: Rc<MinimalSoftwareWindow>,
+        config: &Config,
+    ) -> Result<Self, slint::PlatformError> {
         let hud = HudWindow::new()?;
         sync_appearance(&hud, &config.appearance);
         let initial_size = SurfaceGeometry {
@@ -92,7 +95,10 @@ impl HudRuntime {
                 LayoutMode::Compact => (DEFAULT_COMPACT_WIDTH, DEFAULT_MIN_HEIGHT),
                 LayoutMode::WhichKey => {
                     let cols = self.last_appearance.columns.max(1);
-                    (cols.saturating_mul(DEFAULT_WHICH_KEY_COL_WIDTH), DEFAULT_MIN_HEIGHT)
+                    (
+                        cols.saturating_mul(DEFAULT_WHICH_KEY_COL_WIDTH),
+                        DEFAULT_MIN_HEIGHT,
+                    )
                 }
                 LayoutMode::Classic => (DEFAULT_CLASSIC_WIDTH, DEFAULT_MIN_HEIGHT),
             }
@@ -236,11 +242,8 @@ impl HudRuntime {
         }
     }
 
-    pub fn bind_input_callbacks<FSubmit, FCancel>(
-        &self,
-        mut on_submit: FSubmit,
-        on_cancel: FCancel,
-    ) where
+    pub fn bind_input_callbacks<FSubmit, FCancel>(&self, mut on_submit: FSubmit, on_cancel: FCancel)
+    where
         FSubmit: FnMut(String) + 'static,
         FCancel: FnMut() + 'static,
     {

@@ -239,8 +239,7 @@ fn dispatch_executes_cmd_and_app_shell_commands() {
 fn dispatch_with_input_executes_cmd_and_app_placeholders() {
     let config = test_config();
     assert_eq!(
-        dispatch_with_input(&config, &make_action("cmd:true {input:Arg}"), Some("hello"))
-            .unwrap(),
+        dispatch_with_input(&config, &make_action("cmd:true {input:Arg}"), Some("hello")).unwrap(),
         ExecutionOutcome::Executed
     );
     assert_eq!(

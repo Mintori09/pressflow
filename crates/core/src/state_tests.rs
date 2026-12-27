@@ -145,14 +145,18 @@ fn repeatable_action_allows_key_repeat_and_exits_on_escape() {
     let v = KeyBinding::char('v');
     let effects = sm.handle(key_press(v.clone()), &cfg);
     assert!(matches!(sm.state(), SessionState::Repeat { .. }));
-    assert!(effects
-        .iter()
-        .any(|e| matches!(e, StateEffect::ExecuteAction { .. })));
+    assert!(
+        effects
+            .iter()
+            .any(|e| matches!(e, StateEffect::ExecuteAction { .. }))
+    );
 
     let repeat_effects = sm.handle(key_repeat(v), &cfg);
-    assert!(repeat_effects
-        .iter()
-        .any(|e| matches!(e, StateEffect::ExecuteAction { .. })));
+    assert!(
+        repeat_effects
+            .iter()
+            .any(|e| matches!(e, StateEffect::ExecuteAction { .. }))
+    );
 
     let exit_effects = sm.handle(key_press(KeyBinding::escape()), &cfg);
     assert!(!sm.is_active());

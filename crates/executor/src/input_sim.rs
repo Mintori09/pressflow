@@ -16,7 +16,10 @@ pub enum SessionKind {
 }
 
 #[must_use]
-fn detect_session_from_env(wayland_display: Option<&str>, x11_display: Option<&str>) -> SessionKind {
+fn detect_session_from_env(
+    wayland_display: Option<&str>,
+    x11_display: Option<&str>,
+) -> SessionKind {
     if wayland_display.is_some_and(|v| !v.trim().is_empty()) {
         SessionKind::Wayland
     } else if x11_display.is_some_and(|v| !v.trim().is_empty()) {
@@ -90,7 +93,9 @@ fn parse_modifier(token: &str) -> Option<Modifier> {
 }
 
 fn parse_function_key_number(token: &str) -> Option<u8> {
-    let rest = token.strip_prefix('f').or_else(|| token.strip_prefix('F'))?;
+    let rest = token
+        .strip_prefix('f')
+        .or_else(|| token.strip_prefix('F'))?;
     let num = rest.parse::<u8>().ok()?;
     (1..=24).contains(&num).then_some(num)
 }

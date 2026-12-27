@@ -104,9 +104,9 @@ fn configure_detached(cmd: &mut Command) {
 }
 
 fn spawn_and_reap(cmd: &mut Command, description: &str) -> Result<(), ExecutionError> {
-    let child = cmd
-        .spawn()
-        .map_err(|err| ExecutionError::CommandFailed(format!("failed to spawn {description}: {err}")))?;
+    let child = cmd.spawn().map_err(|err| {
+        ExecutionError::CommandFailed(format!("failed to spawn {description}: {err}"))
+    })?;
     if child_reaper().send(child).is_err() {
         eprintln!("[executor] child reaper channel closed");
     }

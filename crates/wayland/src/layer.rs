@@ -87,12 +87,7 @@ mod tests {
 
     #[test]
     fn maps_all_nine_anchors_and_margins() {
-        let p = |anchor| {
-            map_placement(SurfacePlacement {
-                anchor,
-                margin: 16,
-            })
-        };
+        let p = |anchor| map_placement(SurfacePlacement { anchor, margin: 16 });
 
         let expected = |anchor, top, right, bottom, left| LayerPlacement {
             anchor,

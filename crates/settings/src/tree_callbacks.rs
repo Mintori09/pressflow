@@ -11,7 +11,13 @@ fn map_rows(s: &SettingsState) -> Vec<ui::TreeNodeItem> {
         .collect()
 }
 
-fn sync_window_flags(win: &ui::PreferencesWindow, has_unsaved: bool, dup_count: i32, cfg_invalid: bool, cfg_err_summary: String) {
+fn sync_window_flags(
+    win: &ui::PreferencesWindow,
+    has_unsaved: bool,
+    dup_count: i32,
+    cfg_invalid: bool,
+    cfg_err_summary: String,
+) {
     win.set_has_unsaved_changes(has_unsaved);
     win.set_config_invalid(cfg_invalid);
     win.set_config_error_summary(cfg_err_summary.into());

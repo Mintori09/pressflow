@@ -10,7 +10,12 @@ fn strip_input_placeholder(after: &str) -> Option<&str> {
     }
 }
 
-fn update_quote_state(prefix: &str, in_single: &mut bool, in_double: &mut bool, escaped: &mut bool) {
+fn update_quote_state(
+    prefix: &str,
+    in_single: &mut bool,
+    in_double: &mut bool,
+    escaped: &mut bool,
+) {
     for ch in prefix.chars() {
         if *escaped {
             *escaped = false;

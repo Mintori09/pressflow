@@ -202,11 +202,7 @@ fn build_confirm_view_model(
     }
 }
 
-fn build_input_view_model(
-    path: &[KeyBinding],
-    action: &ActionNode,
-    prompt: &str,
-) -> HudViewModel {
+fn build_input_view_model(path: &[KeyBinding], action: &ActionNode, prompt: &str) -> HudViewModel {
     HudViewModel {
         mode: HudMode::Input,
         title: action.label.clone(),
