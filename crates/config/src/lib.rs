@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+pub mod action;
 pub mod error;
 pub mod key_binding;
 pub mod model;

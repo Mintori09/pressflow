@@ -8,6 +8,7 @@ use std::{
 use indexmap::IndexMap;
 
 use crate::{
+    action::{ActionParseError, MediaAction, VolumeAction},
     error::ConfigError,
     key_binding::KeyBinding,
     model::{ChordNode, Config},
@@ -16,18 +17,6 @@ use crate::{
 const VALID_PREFIXES: &[&str] = &[
     "app:", "cmd:", "snippet:", "key:", "wm:", "media:", "volume:", "http://", "https://",
 ];
-
-const VALID_MEDIA_ACTIONS: &[&str] = &[
-    "play_pause",
-    "play",
-    "pause",
-    "next",
-    "previous",
-    "stop",
-    "mute",
-];
-
-const VALID_VOLUME_ACTIONS: &[&str] = &["up", "down", "toggle_mute", "mute", "unmute", "set"];
 
 const VALID_WM_ACTIONS: &[&str] = &[
     "focus_left",
@@ -178,32 +167,22 @@ pub fn validate(config: &Config) -> ValidateReport {
 
 fn validate_action_payload(node_path: &str, command: &str, report: &mut ValidateReport) {
     if let Some(arg) = command.strip_prefix("media:") {
-        if !VALID_MEDIA_ACTIONS.contains(&arg) {
+        if let Err(err) = MediaAction::parse(arg) {
             report.error(
                 node_path,
-                format!("{node_path}: unknown media action '{arg}'"),
+                format!("{node_path}: {err}"),
                 Some("Use one of: play_pause, play, pause, next, previous, stop, mute."),
             );
         }
     } else if let Some(arg) = command.strip_prefix("volume:") {
-        let mut parts = arg.split(':');
-        let op = parts.next().unwrap_or("");
-        let step = parts.next();
-        let extra = parts.next();
-        if !VALID_VOLUME_ACTIONS.contains(&op) || extra.is_some() || (op == "set" && step.is_none()) {
-            report.error(
-                node_path,
-                format!("{node_path}: invalid volume action '{arg}'"),
-                Some("Use up[:step], down[:step], set:<value>, toggle_mute, mute, or unmute."),
-            );
-        } else if let Some(step_str) = step
-            && (!matches!(op, "up" | "down" | "set") || step_str.parse::<u32>().is_err())
-        {
-            report.error(
-                node_path,
-                format!("{node_path}: invalid volume step '{step_str}'"),
-                Some("Provide a non-negative integer step for up, down, or set."),
-            );
+        if let Err(err) = VolumeAction::parse(arg) {
+            let help = match err {
+                ActionParseError::InvalidVolumeStep(_) => {
+                    "Provide a non-negative integer step for up, down, or set."
+                }
+                _ => "Use up[:step], down[:step], set:<value>, toggle_mute, mute, or unmute.",
+            };
+            report.error(node_path, format!("{node_path}: {err}"), Some(help));
         }
     } else if let Some(arg) = command.strip_prefix("wm:")
         && !VALID_WM_ACTIONS.contains(&arg)
@@ -232,20 +211,27 @@ fn validate_nodes(
                         None,
                     );
                 } else if !VALID_PREFIXES.iter().any(|p| action.command.starts_with(p)) {
-                    let is_plugin_prefix = action
-                        .command
-                        .split_once(':')
-                        .is_some_and(|(prefix, value)| {
-                            !prefix.is_empty()
-                                && !value.trim().is_empty()
-                                && prefix
-                                    .bytes()
-                                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
-                        });
+                    let is_plugin_prefix =
+                        action
+                            .command
+                            .split_once(':')
+                            .is_some_and(|(prefix, value)| {
+                                !prefix.is_empty()
+                                    && !value.trim().is_empty()
+                                    && prefix.bytes().all(|b| {
+                                        b.is_ascii_lowercase()
+                                            || b.is_ascii_digit()
+                                            || b == b'_'
+                                            || b == b'-'
+                                    })
+                            });
                     if is_plugin_prefix {
                         report.warning(
                             &node_path,
-                            format!("{node_path}: non-builtin action prefix in '{}'", action.command),
+                            format!(
+                                "{node_path}: non-builtin action prefix in '{}'",
+                                action.command
+                            ),
                             Some("Ensure a plugin handles this prefix, or use a built-in prefix."),
                         );
                     } else {
