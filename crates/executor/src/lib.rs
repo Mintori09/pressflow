@@ -43,13 +43,25 @@ impl PressflowExecutor {
     pub fn config(&self) -> &ExecutorConfig {
         &self.config
     }
+
+    pub fn update_config(&mut self, config: ExecutorConfig) {
+        self.config = config;
+    }
+
+    pub fn execute_with_input(
+        &mut self,
+        action: &ActionNode,
+        input: Option<&str>,
+    ) -> Result<ExecutionOutcome, ExecutionError> {
+        actions::dispatch_with_input(&self.config, action, input)
+    }
 }
 
 impl ActionExecutor for PressflowExecutor {
     type Action = ActionNode;
 
     fn execute(&mut self, action: &Self::Action) -> Result<ExecutionOutcome, ExecutionError> {
-        actions::dispatch(&self.config, action)
+        self.execute_with_input(action, None)
     }
 }
 
@@ -72,5 +84,36 @@ mod tests {
 
         let result = executor.execute(&action);
         assert!(matches!(result, Err(ExecutionError::Unsupported(_))));
+    }
+
+    #[test]
+    fn executor_updates_config() {
+        let mut executor = PressflowExecutor::new(ExecutorConfig {
+            default_terminal: "kitty".into(),
+            allow_external_url_triggers: false,
+        });
+        let updated = ExecutorConfig {
+            default_terminal: "alacritty".into(),
+            allow_external_url_triggers: true,
+        };
+        executor.update_config(updated.clone());
+        assert_eq!(executor.config(), &updated);
+    }
+
+    #[test]
+    fn executor_executes_prefixed_command() {
+        let mut executor = PressflowExecutor::new(ExecutorConfig {
+            default_terminal: "kitty".into(),
+            allow_external_url_triggers: false,
+        });
+        let action = ActionNode {
+            command: "cmd:true".into(),
+            label: "Noop".into(),
+            options: ActionOptions::default(),
+        };
+        assert_eq!(
+            executor.execute(&action).unwrap(),
+            ExecutionOutcome::Executed
+        );
     }
 }

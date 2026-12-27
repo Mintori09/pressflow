@@ -16,17 +16,12 @@ const AUTO_TERMINALS: &[&str] = &[
     "xterm",
 ];
 
-fn is_executable_in_path(name: &str) -> bool {
-    let path = Path::new(name);
-    if path.is_absolute() {
-        return path.is_file();
+fn resolve_terminal_in_env(env_term: &str) -> Option<String> {
+    let env_term = env_term.trim();
+    if !env_term.is_empty() && spawner::is_executable_in_path(env_term) {
+        return Some(env_term.to_string());
     }
-
-    let Some(paths) = env::var_os("PATH") else {
-        return false;
-    };
-
-    env::split_paths(&paths).any(|dir| dir.join(name).is_file())
+    None
 }
 
 pub fn resolve_terminal(default_terminal: &str) -> Result<String, ExecutionError> {
@@ -41,15 +36,14 @@ pub fn resolve_terminal(default_terminal: &str) -> Result<String, ExecutionError
         return Ok(trimmed.to_string());
     }
 
-    if let Ok(env_term) = env::var("TERMINAL") {
-        let env_term = env_term.trim();
-        if !env_term.is_empty() && is_executable_in_path(env_term) {
-            return Ok(env_term.to_string());
-        }
+    if let Ok(env_term) = env::var("TERMINAL")
+        && let Some(resolved) = resolve_terminal_in_env(&env_term)
+    {
+        return Ok(resolved);
     }
 
     for candidate in AUTO_TERMINALS {
-        if is_executable_in_path(candidate) {
+        if spawner::is_executable_in_path(candidate) {
             return Ok((*candidate).to_string());
         }
     }
@@ -59,9 +53,10 @@ pub fn resolve_terminal(default_terminal: &str) -> Result<String, ExecutionError
     ))
 }
 
-pub fn build_terminal_command(
+pub fn build_terminal_command_with_input(
     default_terminal: &str,
     command: &str,
+    input: Option<&str>,
 ) -> Result<(String, Vec<String>), ExecutionError> {
     let terminal = resolve_terminal(default_terminal)?;
     let bin_name = Path::new(&terminal)
@@ -69,17 +64,38 @@ pub fn build_terminal_command(
         .and_then(|name| name.to_str())
         .unwrap_or(terminal.as_str());
 
-    let args = match bin_name {
+    let mut args = match bin_name {
         "gnome-terminal" => vec!["--".into(), "sh".into(), "-c".into(), command.into()],
         _ => vec!["-e".into(), "sh".into(), "-c".into(), command.into()],
     };
+    // Note: some legacy terminals (e.g. older xfce4-terminal / xterm builds)
+    // may handle `-e` followed by multiple argv elements inconsistently.
+    if let Some(val) = input {
+        args.push("--".into());
+        args.push(val.into());
+    }
 
     Ok((terminal, args))
 }
 
-pub fn spawn_in_terminal(default_terminal: &str, command: &str) -> Result<(), ExecutionError> {
-    let (terminal, args) = build_terminal_command(default_terminal, command)?;
+pub fn build_terminal_command(
+    default_terminal: &str,
+    command: &str,
+) -> Result<(String, Vec<String>), ExecutionError> {
+    build_terminal_command_with_input(default_terminal, command, None)
+}
+
+pub fn spawn_in_terminal_with_input(
+    default_terminal: &str,
+    command: &str,
+    input: Option<&str>,
+) -> Result<(), ExecutionError> {
+    let (terminal, args) = build_terminal_command_with_input(default_terminal, command, input)?;
     spawner::spawn_program(&terminal, &args)
+}
+
+pub fn spawn_in_terminal(default_terminal: &str, command: &str) -> Result<(), ExecutionError> {
+    spawn_in_terminal_with_input(default_terminal, command, None)
 }
 
 #[cfg(test)]
@@ -115,5 +131,19 @@ mod tests {
         let (prog, args) = build_terminal_command("my-custom-term", "top").unwrap();
         assert_eq!(prog, "my-custom-term");
         assert_eq!(args, vec!["-e", "sh", "-c", "top"]);
+    }
+
+    #[test]
+    fn build_terminal_command_with_input_appends_double_dash_and_arg() {
+        let (prog, args) =
+            build_terminal_command_with_input("kitty", "echo \"$1\"", Some("hello")).unwrap();
+        assert_eq!(prog, "kitty");
+        assert_eq!(args, vec!["-e", "sh", "-c", "echo \"$1\"", "--", "hello"]);
+
+        let (prog, args) =
+            build_terminal_command_with_input("gnome-terminal", "echo \"$1\"", Some("hello"))
+                .unwrap();
+        assert_eq!(prog, "gnome-terminal");
+        assert_eq!(args, vec!["--", "sh", "-c", "echo \"$1\"", "--", "hello"]);
     }
 }
