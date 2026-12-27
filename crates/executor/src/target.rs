@@ -74,16 +74,15 @@ fn percent_encode(input: &str) -> String {
     encoded
 }
 
-pub fn interpolate_url(url: &str, input: &str) -> String {
-    let encoded = percent_encode(input);
-    let mut out = String::with_capacity(url.len() + encoded.len());
-    let mut rest = url;
+pub fn interpolate_plain(template: &str, input: &str) -> String {
+    let mut out = String::with_capacity(template.len() + input.len());
+    let mut rest = template;
 
     while let Some(start) = rest.find("{input") {
         out.push_str(&rest[..start]);
         let after = &rest[start + "{input".len()..];
         if let Some(tail) = strip_input_placeholder(after) {
-            out.push_str(&encoded);
+            out.push_str(input);
             rest = tail;
         } else {
             out.push_str("{input");
@@ -92,6 +91,11 @@ pub fn interpolate_url(url: &str, input: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+pub fn interpolate_url(url: &str, input: &str) -> String {
+    let encoded = percent_encode(input);
+    interpolate_plain(url, &encoded)
 }
 
 #[cfg(test)]
@@ -120,6 +124,22 @@ mod tests {
         assert_eq!(
             interpolate_shell_param(r#"echo "\{input}""#),
             r#"echo "\{input}""#
+        );
+    }
+
+    #[test]
+    fn interpolate_plain_replaces_placeholders_verbatim() {
+        assert_eq!(
+            interpolate_plain("Xin chào {input:Tên} ({input})!", "Minh & An"),
+            "Xin chào Minh & An (Minh & An)!"
+        );
+        assert_eq!(
+            interpolate_plain("no placeholder", "ignored"),
+            "no placeholder"
+        );
+        assert_eq!(
+            interpolate_plain("broken {input", "ignored"),
+            "broken {input"
         );
     }
 
