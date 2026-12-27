@@ -8,6 +8,7 @@ authors.workspace = true
 [dependencies]
 calloop.workspace = true
 config = { path = "../config" }
+executor = { path = "../executor" }
 pressflow_core = { package = "core", path = "../core" }
 ipc = { path = "../ipc" }
 slint.workspace = true

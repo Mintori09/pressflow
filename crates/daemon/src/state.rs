@@ -6,6 +6,7 @@ use std::{
 
 use calloop::{RegistrationToken, timer::Timer};
 use config::{ConfigManager, model::ActionNode};
+use executor::{ExecutorConfig, PressflowExecutor};
 use ipc::dbus::DaemonEvent;
 use pressflow_core::{
     DisplayBackend, HudViewModel, InputEvent, SessionState, StateEffect, StateEvent, StateMachine,
@@ -14,7 +15,7 @@ use pressflow_core::{
 use ui::hud_runtime::HudRuntime;
 use wayland::{WaylandBackend, WaylandState};
 
-use crate::action::{execute_action_command, parse_key_path, resolve_action_path};
+use crate::action::{parse_key_path, resolve_action_path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TimerCommand {
@@ -34,6 +35,7 @@ pub struct DaemonState {
     cheatsheet_timer: Option<RegistrationToken>,
     watchdog_timer: Option<RegistrationToken>,
     pending_timers: Vec<TimerCommand>,
+    executor: PressflowExecutor,
     last_action: Option<(ActionNode, Option<String>)>,
 }
 
@@ -48,6 +50,7 @@ impl AsMut<WaylandState> for DaemonState {
 
 impl DaemonState {
     pub fn new(config_manager: Arc<ConfigManager>) -> Self {
+        let exec_config = ExecutorConfig::from(&config_manager.get().behavior);
         Self {
             config_manager,
             state_machine: StateMachine::new(),
@@ -58,6 +61,7 @@ impl DaemonState {
             cheatsheet_timer: None,
             watchdog_timer: None,
             pending_timers: Vec::new(),
+            executor: PressflowExecutor::new(exec_config),
             last_action: None,
         }
     }
@@ -159,7 +163,7 @@ impl DaemonState {
                                     "action at '{keys}' requires interactive confirmation or input"
                                 ))
                             } else {
-                                let res = execute_action_command(&action, None);
+                                let res = self.run_action(&action, None);
                                 if res.is_ok() {
                                     self.last_action = Some((action, None));
                                 }
@@ -178,11 +182,9 @@ impl DaemonState {
             DaemonEvent::RepeatLast { reply } => {
                 let result = if let Some((action, input)) = self.last_action.clone() {
                     if action.options.ask {
-                        Err(
-                            "cannot repeat action that requires interactive confirmation".into(),
-                        )
+                        Err("cannot repeat action that requires interactive confirmation".into())
                     } else {
-                        execute_action_command(&action, input.as_deref())
+                        self.run_action(&action, input.as_deref())
                     }
                 } else {
                     Err("no previous action".into())
@@ -195,7 +197,7 @@ impl DaemonState {
             | DaemonEvent::FaviconsReady
             | DaemonEvent::DynamicResolved { .. }
             | DaemonEvent::HandoffDone { .. } => {
-                self.sync_hud_from_config();
+                self.sync_runtime_from_config();
             }
         }
     }
@@ -208,9 +210,7 @@ impl DaemonState {
 
     pub fn handle_input_event(&mut self, input_event: InputEvent) {
         let in_input_mode = matches!(self.state_machine.state(), SessionState::Input { .. });
-        if in_input_mode
-            && let Some(hud) = self.hud.as_ref()
-        {
+        if in_input_mode && let Some(hud) = self.hud.as_ref() {
             hud.forward_input_event(&input_event);
         }
         let is_resize = matches!(input_event, InputEvent::Resized { .. });
@@ -249,8 +249,8 @@ impl DaemonState {
                     self.pending_timers.push(TimerCommand::CancelWatchdog);
                 }
                 StateEffect::ExecuteAction { action, input } => {
-                    match execute_action_command(&action, input.as_deref()) {
-                        Ok(()) => self.last_action = Some((action, input)),
+                    match self.executor.execute_with_input(&action, input.as_deref()) {
+                        Ok(_) => self.last_action = Some((action, input)),
                         Err(err) => eprintln!("[daemon] action execution failed: {err}"),
                     }
                 }
@@ -258,8 +258,21 @@ impl DaemonState {
         }
     }
 
-    fn sync_hud_from_config(&mut self) {
+    fn run_action(
+        &mut self,
+        action: &config::model::ActionNode,
+        input: Option<&str>,
+    ) -> Result<(), String> {
+        self.executor
+            .execute_with_input(action, input)
+            .map(|_| ())
+            .map_err(|err| err.to_string())
+    }
+
+    fn sync_runtime_from_config(&mut self) {
         let cfg = self.config_manager.get();
+        self.executor
+            .update_config(ExecutorConfig::from(&cfg.behavior));
         if let Some(hud) = self.hud.as_mut() {
             hud.sync_theme(&cfg.appearance);
             if let Some(backend) = self.backend.as_mut() {

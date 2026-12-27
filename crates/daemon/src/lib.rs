@@ -80,9 +80,7 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
             error,
             using_fallback,
         } => {
-            eprintln!(
-                "[daemon] config health: invalid ({error}), using_fallback={using_fallback}"
-            );
+            eprintln!("[daemon] config health: invalid ({error}), using_fallback={using_fallback}");
         }
     }));
 
@@ -133,9 +131,14 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
         })
         .map_err(|err| DaemonError::Calloop(err.error))?;
 
-    attach_to_calloop(conn, event_queue, &event_loop.handle(), |input_event, state| {
-        state.handle_input_event(input_event);
-    })?;
+    attach_to_calloop(
+        conn,
+        event_queue,
+        &event_loop.handle(),
+        |input_event, state| {
+            state.handle_input_event(input_event);
+        },
+    )?;
 
     spawn_uds_server(tx.clone());
     spawn_dbus_server(tx.clone());
@@ -166,7 +169,6 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::{execute_action_command, interpolate_shell_param};
     use config::model::ActionNode;
     use ipc::socket::spawn_uds_server_at;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -258,39 +260,25 @@ mod tests {
     }
 
     #[test]
-    fn interpolate_shell_param_replaces_both_placeholders_with_positional_arg() {
-        assert_eq!(
-            interpolate_shell_param("echo {input:Name}-{input}"),
-            "echo \"${1}\"-\"${1}\""
-        );
-        assert_eq!(
-            interpolate_shell_param("echo {input:Msg}"),
-            "echo \"${1}\""
-        );
-        assert_eq!(
-            interpolate_shell_param(r#"xdg-open "https://example.com/?q={input:Search}""#),
-            r#"xdg-open "https://example.com/?q=${1}""#
-        );
-        assert_eq!(
-            interpolate_shell_param("echo '{input}'"),
-            "echo ''\"${1}\"''"
-        );
-        assert_eq!(interpolate_shell_param(r#"echo \{input}"#), r#"echo \{input}"#);
-        assert_eq!(
-            interpolate_shell_param(r#"echo "\{input}""#),
-            r#"echo "\{input}""#
-        );
-    }
+    fn handle_event_run_action_path_rejects_unimplemented_prefix() {
+        let toml = r#"
+[keys]
+w = ["wm:focus_left", "Focus Left"]
+"#;
+        let path = temp_socket_path("wm-unsupported").with_extension("toml");
+        std::fs::write(&path, toml).unwrap();
+        let cfg_mgr = Arc::new(ConfigManager::new_or_fallback(path.to_str().unwrap()));
+        let mut state = DaemonState::new(cfg_mgr);
 
-    #[test]
-    fn execute_action_command_rejects_non_cmd_prefix() {
-        let action = ActionNode {
-            command: "wm:focus_left".into(),
-            label: "Focus Left".into(),
-            options: Default::default(),
-        };
-        let err = execute_action_command(&action, None).unwrap_err();
-        assert!(err.contains("unsupported action prefix"));
+        let (r_tx, r_rx) = std::sync::mpsc::sync_channel(1);
+        state.handle_event(DaemonEvent::RunActionPath {
+            keys: "w".into(),
+            reply: Some(r_tx),
+        });
+        let res = r_rx.recv_timeout(Duration::from_millis(50));
+        assert!(matches!(res, Ok(Err(msg)) if msg.contains("wm action is not implemented yet")));
+
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
@@ -337,7 +325,10 @@ b = ["cmd:true", "B"]
             toggle: false,
             reply: Some(tx),
         });
-        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(50)),
+            Ok(Ok(()))
+        ));
         assert!(state.is_active());
 
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
@@ -346,7 +337,10 @@ b = ["cmd:true", "B"]
             toggle: true,
             reply: Some(tx),
         });
-        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(50)),
+            Ok(Ok(()))
+        ));
         assert!(state.is_active());
 
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
@@ -355,7 +349,10 @@ b = ["cmd:true", "B"]
             toggle: true,
             reply: Some(tx),
         });
-        assert!(matches!(rx.recv_timeout(Duration::from_millis(50)), Ok(Ok(()))));
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(50)),
+            Ok(Ok(()))
+        ));
         assert!(!state.is_active());
 
         let _ = std::fs::remove_file(&path);
