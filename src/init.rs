@@ -41,28 +41,52 @@ impl From<io::Error> for InitError {
 }
 
 pub fn init_config(path: &Path, force: bool) -> Result<(), InitError> {
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if parent != Path::new(".") {
         fs::create_dir_all(parent)?;
     }
-    if force {
-        fs::write(path, DEFAULT_CONFIG_TEMPLATE)?;
-    } else {
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = parent.join(format!(
+        ".pressflow-init-{}-{nanos}.tmp",
+        std::process::id()
+    ));
+
+    let write_res = (|| -> Result<(), io::Error> {
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(path)
-            .map_err(|err| {
-                if err.kind() == io::ErrorKind::AlreadyExists {
-                    InitError::AlreadyExists(path.display().to_string())
-                } else {
-                    InitError::Io(err)
-                }
-            })?;
+            .open(&tmp_path)?;
         file.write_all(DEFAULT_CONFIG_TEMPLATE.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
+    })();
+
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(InitError::Io(err));
     }
-    Ok(())
+
+    let publish_res = if force {
+        fs::rename(&tmp_path, path).map_err(InitError::Io)
+    } else {
+        fs::hard_link(&tmp_path, path).map_err(|err| {
+            if err.kind() == io::ErrorKind::AlreadyExists {
+                InitError::AlreadyExists(path.display().to_string())
+            } else {
+                InitError::Io(err)
+            }
+        })
+    };
+
+    let _ = fs::remove_file(&tmp_path);
+    publish_res
 }
 
 #[cfg(test)]

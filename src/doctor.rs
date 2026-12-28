@@ -171,6 +171,21 @@ fn available_pair(a_ok: bool, a_name: &str, b_ok: bool, b_name: &str) -> Option<
     (!found.is_empty()).then(|| found.join(", "))
 }
 
+const DAEMON_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+fn probe_daemon_running(socket_path: &std::path::Path, timeout: std::time::Duration) -> bool {
+    let path = socket_path.to_path_buf();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let running = matches!(
+            send_socket_command(&path, IpcCommand::Status),
+            Ok(resp) if resp == "running"
+        );
+        let _ = tx.send(running);
+    });
+    rx.recv_timeout(timeout).unwrap_or(false)
+}
+
 pub fn probe(config_path: PathBuf) -> EnvironmentSnapshot {
     let config_exists = config_path.exists();
     let mut config_parse_error = None;
@@ -192,10 +207,7 @@ pub fn probe(config_path: PathBuf) -> EnvironmentSnapshot {
     }
 
     let socket_path = default_socket_runtime();
-    let daemon_running = matches!(
-        send_socket_command(&socket_path, IpcCommand::Status),
-        Ok(resp) if resp == "running"
-    );
+    let daemon_running = probe_daemon_running(&socket_path, DAEMON_PROBE_TIMEOUT);
 
     EnvironmentSnapshot {
         wayland_display: non_empty_env("WAYLAND_DISPLAY"),
