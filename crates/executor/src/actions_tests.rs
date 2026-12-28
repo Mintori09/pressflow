@@ -270,14 +270,45 @@ fn dispatch_terminal_fails_when_terminal_missing() {
 }
 
 #[test]
-fn dispatch_returns_unsupported_for_deferred_prefixes() {
-    let config = test_config();
-    let cmd = "wm:toggle_floating";
-    assert!(
-        matches!(
-            dispatch(&config, &make_action(cmd)),
-            Err(ExecutionError::Unsupported(_))
-        ),
-        "expected Unsupported for '{cmd}'"
+fn dispatch_wm_actions_through_mock_adapter() {
+    use config::action::WmAction;
+    use std::sync::Arc;
+
+    let mock = Arc::new(crate::wm_adapter::MockWmAdapter::new());
+    let mut executor = crate::PressflowExecutor::with_wm_adapter(test_config(), mock.clone());
+
+    assert_eq!(
+        executor
+            .execute_with_input(&make_action("wm:toggle_floating"), None)
+            .unwrap(),
+        ExecutionOutcome::Executed
+    );
+    assert_eq!(
+        executor
+            .execute_with_input(&make_action("wm:switch_to_desktop:2"), None)
+            .unwrap(),
+        ExecutionOutcome::Executed
+    );
+    assert_eq!(
+        executor
+            .execute_with_input(
+                &make_action("wm:switch_to_desktop:{input:Desktop}"),
+                Some("3")
+            )
+            .unwrap(),
+        ExecutionOutcome::Executed
+    );
+    assert!(matches!(
+        executor.execute_with_input(&make_action("wm:fly_away"), None),
+        Err(ExecutionError::Unsupported(_))
+    ));
+
+    assert_eq!(
+        mock.calls(),
+        vec![
+            WmAction::ToggleFloating,
+            WmAction::SwitchToDesktop(2),
+            WmAction::SwitchToDesktop(3),
+        ]
     );
 }

@@ -117,8 +117,9 @@ fn dispatch_volume(op: VolumeAction) -> Result<(), ExecutionError> {
     }
 }
 
-pub fn dispatch_with_input(
+pub fn dispatch_with_adapter(
     config: &ExecutorConfig,
+    wm: &dyn crate::wm_adapter::WmAdapter,
     action: &ActionNode,
     input: Option<&str>,
 ) -> Result<ExecutionOutcome, ExecutionError> {
@@ -156,14 +157,21 @@ pub fn dispatch_with_input(
         ActionKind::Key(combo) => {
             input_sim::send_key_combo(combo)?;
         }
-        ActionKind::Wm(_) => {
-            return Err(ExecutionError::Unsupported(
-                "wm action is not implemented yet".into(),
-            ));
+        ActionKind::Wm(arg) => {
+            crate::wm_actions::dispatch(wm, arg, input)?;
         }
     }
 
     Ok(ExecutionOutcome::Executed)
+}
+
+pub fn dispatch_with_input(
+    config: &ExecutorConfig,
+    action: &ActionNode,
+    input: Option<&str>,
+) -> Result<ExecutionOutcome, ExecutionError> {
+    let wm = crate::wm_adapter::create_default_adapter();
+    dispatch_with_adapter(config, wm.as_ref(), action, input)
 }
 
 pub fn dispatch(

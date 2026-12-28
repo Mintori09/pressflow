@@ -110,15 +110,14 @@ impl WmAdapter for UnsupportedWmAdapter {
 
 #[must_use]
 pub fn create_default_adapter() -> Arc<dyn WmAdapter> {
-    let kind = detect_wm();
-    match kind {
+    match detect_wm() {
+        WmBackendKind::Hyprland => Arc::new(crate::wm_hyprland::HyprlandAdapter::new()),
+        WmBackendKind::Sway => Arc::new(crate::wm_sway::SwayAdapter::new()),
+        WmBackendKind::Niri => Arc::new(crate::wm_niri::NiriAdapter::new()),
+        WmBackendKind::KWinWayland => Arc::new(crate::wm_kwin::KWinAdapter::new()),
         WmBackendKind::Unsupported => Arc::new(UnsupportedWmAdapter::new(
             "no supported compositor (hyprland, sway, niri, kwin-wayland) detected in environment",
         )),
-        other => Arc::new(UnsupportedWmAdapter::new(format!(
-            "backend '{}' is not wired yet",
-            other.as_str()
-        ))),
     }
 }
 
