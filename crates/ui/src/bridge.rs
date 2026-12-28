@@ -118,6 +118,9 @@ pub enum UiCommand {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+// View states are passed by value over the UI channel to keep event matching
+// ergonomic and avoid extra heap allocations on frequent HUD updates.
+#[allow(clippy::large_enum_variant)]
 pub enum UiEvent {
     UpdateHud(HudViewState),
     UpdatePreferences(PreferencesViewState),

@@ -306,7 +306,7 @@ fn copy_premul_to_buffer(
         }
         let row = &mut dst[row_start..row_end];
         let src_start = y * width;
-        for (x, dst_px) in row.chunks_exact_mut(4).enumerate() {
+        for (x, dst_px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             if let Some(px) = pixels.get(src_start + x) {
                 dst_px[0] = px.red;
                 dst_px[1] = px.green;

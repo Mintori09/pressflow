@@ -29,6 +29,14 @@ pub enum Commands {
     Reload,
     /// Validate configuration file
     Check { path: Option<PathBuf> },
+    /// Create a default configuration file
+    Init {
+        /// Overwrite existing configuration file
+        #[arg(short, long)]
+        force: bool,
+    },
+    /// Diagnose environment, configuration, daemon, and runtime tools
+    Doctor,
     /// Open settings window
     #[command(visible_alias = "preferences")]
     Settings,

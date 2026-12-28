@@ -3,7 +3,7 @@ use std::io::{self, IsTerminal};
 use super::Diagnostic;
 
 #[derive(Default)]
-pub(super) struct Colors {
+pub struct Colors {
     pub red: &'static str,
     pub yellow: &'static str,
     pub green: &'static str,
@@ -24,12 +24,16 @@ const ANSI: Colors = Colors {
 };
 
 impl Colors {
+    pub fn new(enabled: bool) -> Self {
+        if enabled { ANSI } else { Self::default() }
+    }
+
     pub fn detect() -> Self {
-        if io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
-            ANSI
-        } else {
-            Self::default()
-        }
+        Self::new(io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none())
+    }
+
+    pub fn detect_stdout() -> Self {
+        Self::new(io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none())
     }
 }
 
