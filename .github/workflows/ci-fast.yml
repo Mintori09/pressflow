@@ -13,6 +13,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus libfontconfig1-dev libwayland-dev libxkbcommon-dev pkg-config
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace -- --skip kwin_mock_dbus
+      - run: cargo test --workspace --exclude ui -- --skip kwin_mock_dbus
       - name: Run KWin Mock D-Bus tests
         run: dbus-run-session -- cargo test -p executor --test wm_kwin_dbus
