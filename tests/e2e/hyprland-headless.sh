@@ -43,6 +43,14 @@ for _ in $(seq 1 50); do
     sleep 0.1
 done
 
+HYPRLAND_INSTANCE_SIGNATURE="$(hyprctl instances -j | jq -r '.[0].instance // empty')"
+if [[ -z "$HYPRLAND_INSTANCE_SIGNATURE" ]]; then
+    echo "FAIL: HYPRLAND_INSTANCE_SIGNATURE did not appear"
+    cat "$E2E_TMPDIR/hyprland.log"
+    exit 1
+fi
+export HYPRLAND_INSTANCE_SIGNATURE
+
 e2e_wait_wayland_display
 
 "$CLIENT" >/dev/null 2>&1 &

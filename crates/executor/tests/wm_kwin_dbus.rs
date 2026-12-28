@@ -157,9 +157,8 @@ fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connecti
 
 fn pressflow_runtime_dir() -> PathBuf {
     env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("pressflow")
+        .map(|dir| PathBuf::from(dir).join("pressflow"))
+        .unwrap_or_else(|| env::temp_dir().join(format!("pressflow-{}", std::process::id())))
 }
 
 #[test]
