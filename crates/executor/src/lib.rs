@@ -10,6 +10,10 @@ pub mod target;
 pub mod terminal;
 pub mod wm_actions;
 pub mod wm_adapter;
+pub mod wm_hyprland;
+pub mod wm_kwin;
+pub mod wm_niri;
+pub mod wm_sway;
 
 use config::model::{ActionNode, BehaviorConfig};
 use pressflow_core::{ActionExecutor, ExecutionError, ExecutionOutcome};
