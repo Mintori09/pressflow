@@ -240,21 +240,28 @@ fn check_display(snap: &EnvironmentSnapshot) -> CheckResult {
     }
 }
 
+fn shell_quote(path: &std::path::Path) -> String {
+    let raw = path.to_string_lossy();
+    let escaped = raw.replace('\'', "'\\''");
+    format!("'{escaped}'")
+}
+
 fn check_config(snap: &EnvironmentSnapshot) -> CheckResult {
     let cfg_display = snap.config_path.display();
+    let cfg_arg = shell_quote(&snap.config_path);
     if !snap.config_exists {
         CheckResult::warn(
             Section::Environment,
             "config",
             format!("{cfg_display} (missing)"),
-            "Run `pressflow init` to create a default configuration",
+            format!("Run `pressflow --config {cfg_arg} init` to create a default configuration"),
         )
     } else if let Some(err) = &snap.config_parse_error {
         CheckResult::fail(
             Section::Environment,
             "config",
             format!("{cfg_display} (parse error: {err})"),
-            "Run `pressflow check` for detailed diagnostics",
+            format!("Run `pressflow --config {cfg_arg} check` for detailed diagnostics"),
         )
     } else if snap.config_errors > 0 {
         CheckResult::fail(
@@ -264,14 +271,14 @@ fn check_config(snap: &EnvironmentSnapshot) -> CheckResult {
                 "{cfg_display} ({} error(s), {} warning(s))",
                 snap.config_errors, snap.config_warnings
             ),
-            "Run `pressflow check` to inspect and fix errors",
+            format!("Run `pressflow --config {cfg_arg} check` to inspect and fix errors"),
         )
     } else if snap.config_warnings > 0 {
         CheckResult::warn(
             Section::Environment,
             "config",
             format!("{cfg_display} ({} warning(s))", snap.config_warnings),
-            "Run `pressflow check` to review warnings",
+            format!("Run `pressflow --config {cfg_arg} check` to review warnings"),
         )
     } else {
         CheckResult::ok(Section::Environment, "config", format!("{cfg_display}"))
@@ -460,7 +467,7 @@ mod tests {
         assert!(
             cfg.hint
                 .as_deref()
-                .is_some_and(|h| h.contains("pressflow init"))
+                .is_some_and(|h| h.contains("pressflow --config '/tmp/config.toml' init"))
         );
         assert!(results.iter().all(|r| r.status != CheckStatus::Fail));
     }
