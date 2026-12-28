@@ -95,7 +95,7 @@ pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<
         }
         _ => return None,
     };
-    Some(script)
+    Some(format!("(() => {{\n{script}\n}})();"))
 }
 
 #[derive(Default)]
@@ -214,10 +214,16 @@ impl KWinAdapter {
 
     fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), ExecutionError> {
         let base_dir = env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/tmp"))
-            .join("pressflow");
-        fs::create_dir_all(&base_dir).map_err(|err| {
+            .map(|dir| PathBuf::from(dir).join("pressflow"))
+            .unwrap_or_else(|| env::temp_dir().join(format!("pressflow-{}", std::process::id())));
+        let mut dir_builder = fs::DirBuilder::new();
+        dir_builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            dir_builder.mode(0o700);
+        }
+        dir_builder.create(&base_dir).map_err(|err| {
             ExecutionError::CommandFailed(format!("failed to create {}: {err}", base_dir.display()))
         })?;
 
@@ -311,7 +317,8 @@ impl WmAdapter for KWinAdapter {
                 };
                 let prev = Self::current_desktop(conn)?;
                 Self::set_current_desktop(conn, target)?;
-                if prev != target {
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
                     state.last_desktop = Some(prev);
                 }
                 Ok(())
@@ -319,7 +326,8 @@ impl WmAdapter for KWinAdapter {
             WmAction::SwitchToDesktop(target) => {
                 let prev = Self::current_desktop(conn)?;
                 Self::set_current_desktop(conn, target)?;
-                if prev != target {
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
                     state.last_desktop = Some(prev);
                 }
                 Ok(())
@@ -342,7 +350,8 @@ impl WmAdapter for KWinAdapter {
                 let script =
                     build_kwin_script(WmAction::MoveToDesktop(target), last_desktop).unwrap();
                 Self::run_kwin_script(conn, &script)?;
-                if prev != target {
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
                     state.last_desktop = Some(prev);
                 }
                 Ok(())
@@ -408,6 +417,10 @@ mod tests {
         for action in actions {
             let script = build_kwin_script(action, Some(1))
                 .unwrap_or_else(|| panic!("expected script for {action:?}"));
+            assert!(
+                script.starts_with("(() => {\n") && script.ends_with("\n})();"),
+                "script must be wrapped in IIFE for QJSEngine: {action:?}"
+            );
             assert!(
                 script.contains("workspace.activeWindow"),
                 "missing activeWindow for {action:?}"
