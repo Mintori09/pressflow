@@ -1,1 +1,442 @@
+use std::{
+    env, fs,
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
+use config::action::WmAction;
+use pressflow_core::ExecutionError;
+use zbus::blocking::Connection;
+
+use crate::wm_adapter::{WmAdapter, WmBackendKind};
+
+const MOVE_STEP_PX: i32 = 80;
+const RESIZE_STEP_PX: i32 = 80;
+static SCRIPT_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+#[must_use]
+pub fn shortcut_name_for(action: WmAction) -> Option<&'static str> {
+    match action {
+        WmAction::FocusLeft => Some("Switch Window Left"),
+        WmAction::FocusRight => Some("Switch Window Right"),
+        WmAction::FocusUp => Some("Switch Window Up"),
+        WmAction::FocusDown => Some("Switch Window Down"),
+        WmAction::ToggleFullscreen => Some("Window Fullscreen"),
+        WmAction::MoveNextMonitor => Some("Window to Next Screen"),
+        WmAction::MovePrevMonitor => Some("Window to Previous Screen"),
+        _ => None,
+    }
+}
+
+#[must_use]
+pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<String> {
+    let script = match action {
+        WmAction::MoveLeft => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.x -= {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::MoveRight => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.x += {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::MoveUp => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.y -= {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::MoveDown => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.y += {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::ResizeGrowWidth => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::ResizeShrinkWidth => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width = Math.max(100, g.width - {RESIZE_STEP_PX});\nwin.frameGeometry = g;"
+        ),
+        WmAction::ResizeGrowHeight => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
+        ),
+        WmAction::ResizeShrinkHeight => format!(
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height = Math.max(100, g.height - {RESIZE_STEP_PX});\nwin.frameGeometry = g;"
+        ),
+        WmAction::ToggleFloating => {
+            // On stock floating KWin this is a one-way un-tile / unmaximize.
+            "const win = workspace.activeWindow;\nif (!win) return;\nif (win.tile) { win.tile = null; }\nwin.setMaximize(false, false);".to_string()
+        }
+        WmAction::MoveNextDesktop => {
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst cur = workspace.desktops.indexOf(workspace.currentDesktop);\nif (cur < 0 || workspace.desktops.length === 0) return;\nconst next = workspace.desktops[(cur + 1) % workspace.desktops.length];\nwin.desktops = [next];\nworkspace.currentDesktop = next;".to_string()
+        }
+        WmAction::MovePrevDesktop => {
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst cur = workspace.desktops.indexOf(workspace.currentDesktop);\nif (cur < 0 || workspace.desktops.length === 0) return;\nconst prev = workspace.desktops[(cur - 1 + workspace.desktops.length) % workspace.desktops.length];\nwin.desktops = [prev];\nworkspace.currentDesktop = prev;".to_string()
+        }
+        WmAction::MoveLastDesktop => {
+            let target = last_desktop?;
+            let idx = target.saturating_sub(1);
+            format!(
+                "const win = workspace.activeWindow;\nif (!win) return;\nconst idx = {idx};\nif (idx < 0 || idx >= workspace.desktops.length) return;\nconst target = workspace.desktops[idx];\nwin.desktops = [target];\nworkspace.currentDesktop = target;"
+            )
+        }
+        WmAction::MoveToDesktop(n) => {
+            let idx = n.saturating_sub(1);
+            format!(
+                "const win = workspace.activeWindow;\nif (!win) return;\nconst idx = {idx};\nif (idx < 0 || idx >= workspace.desktops.length) return;\nconst target = workspace.desktops[idx];\nwin.desktops = [target];\nworkspace.currentDesktop = target;"
+            )
+        }
+        WmAction::MoveNextDesktopSilent => {
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst cur = workspace.desktops.indexOf(workspace.currentDesktop);\nif (cur < 0 || workspace.desktops.length === 0) return;\nconst next = workspace.desktops[(cur + 1) % workspace.desktops.length];\nwin.desktops = [next];".to_string()
+        }
+        WmAction::MovePrevDesktopSilent => {
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst cur = workspace.desktops.indexOf(workspace.currentDesktop);\nif (cur < 0 || workspace.desktops.length === 0) return;\nconst prev = workspace.desktops[(cur - 1 + workspace.desktops.length) % workspace.desktops.length];\nwin.desktops = [prev];".to_string()
+        }
+        WmAction::MoveToDesktopSilent(n) => {
+            let idx = n.saturating_sub(1);
+            format!(
+                "const win = workspace.activeWindow;\nif (!win) return;\nconst idx = {idx};\nif (idx < 0 || idx >= workspace.desktops.length) return;\nconst target = workspace.desktops[idx];\nwin.desktops = [target];"
+            )
+        }
+        _ => return None,
+    };
+    Some(script)
+}
+
+#[derive(Default)]
+struct KWinState {
+    conn: Option<Connection>,
+    last_desktop: Option<u32>,
+}
+
+impl KWinState {
+    fn connection(&mut self) -> Result<&Connection, ExecutionError> {
+        if self.conn.is_none() {
+            let conn = Connection::session().map_err(|err| {
+                ExecutionError::CommandFailed(format!("failed to connect to session D-Bus: {err}"))
+            })?;
+            self.conn = Some(conn);
+        }
+        Ok(self.conn.as_ref().expect("connection initialized"))
+    }
+}
+
+struct KWinScriptGuard<'a> {
+    conn: &'a Connection,
+    path: PathBuf,
+    plugin_name: String,
+    loaded: bool,
+}
+
+impl Drop for KWinScriptGuard<'_> {
+    fn drop(&mut self) {
+        if self.loaded {
+            let _ = self.conn.call_method(
+                Some("org.kde.KWin"),
+                "/Scripting",
+                Some("org.kde.kwin.Scripting"),
+                "unloadScript",
+                &(self.plugin_name.as_str(),),
+            );
+        }
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+#[derive(Default)]
+pub struct KWinAdapter {
+    state: Mutex<KWinState>,
+}
+
+impl KWinAdapter {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn invoke_shortcut(conn: &Connection, shortcut: &str) -> Result<(), ExecutionError> {
+        conn.call_method(
+            Some("org.kde.kglobalaccel"),
+            "/component/kwin",
+            Some("org.kde.kglobalaccel.Component"),
+            "invokeShortcut",
+            &(shortcut,),
+        )
+        .map_err(|err| {
+            ExecutionError::CommandFailed(format!("kglobalaccel invokeShortcut failed: {err}"))
+        })?;
+        Ok(())
+    }
+
+    fn current_desktop(conn: &Connection) -> Result<u32, ExecutionError> {
+        let reply = conn
+            .call_method(
+                Some("org.kde.KWin"),
+                "/KWin",
+                Some("org.kde.KWin"),
+                "currentDesktop",
+                &(),
+            )
+            .map_err(|err| {
+                ExecutionError::CommandFailed(format!("KWin currentDesktop failed: {err}"))
+            })?;
+        let desktop: i32 = reply.body().deserialize().map_err(|err| {
+            ExecutionError::CommandFailed(format!("invalid currentDesktop reply: {err}"))
+        })?;
+        u32::try_from(desktop).map_err(|_| {
+            ExecutionError::CommandFailed(format!("unexpected negative desktop index: {desktop}"))
+        })
+    }
+
+    fn set_current_desktop(conn: &Connection, target: u32) -> Result<(), ExecutionError> {
+        let desktop = i32::try_from(target).map_err(|_| {
+            ExecutionError::CommandFailed(format!("desktop index out of i32 range: {target}"))
+        })?;
+        conn.call_method(
+            Some("org.kde.KWin"),
+            "/KWin",
+            Some("org.kde.KWin"),
+            "setCurrentDesktop",
+            &(desktop,),
+        )
+        .map_err(|err| {
+            ExecutionError::CommandFailed(format!("KWin setCurrentDesktop failed: {err}"))
+        })?;
+        Ok(())
+    }
+
+    fn call_kwin_void(conn: &Connection, method: &str) -> Result<(), ExecutionError> {
+        conn.call_method(
+            Some("org.kde.KWin"),
+            "/KWin",
+            Some("org.kde.KWin"),
+            method,
+            &(),
+        )
+        .map_err(|err| ExecutionError::CommandFailed(format!("KWin {method} failed: {err}")))?;
+        Ok(())
+    }
+
+    fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), ExecutionError> {
+        let base_dir = env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/tmp"))
+            .join("pressflow");
+        fs::create_dir_all(&base_dir).map_err(|err| {
+            ExecutionError::CommandFailed(format!("failed to create {}: {err}", base_dir.display()))
+        })?;
+
+        let id = SCRIPT_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        let plugin_name = format!("pressflow-wm-{pid}-{id}");
+        let path = base_dir.join(format!("kwin-{pid}-{id}.js"));
+        fs::write(&path, script).map_err(|err| {
+            ExecutionError::CommandFailed(format!("failed to write KWin script: {err}"))
+        })?;
+
+        let mut guard = KWinScriptGuard {
+            conn,
+            path: path.clone(),
+            plugin_name: plugin_name.clone(),
+            loaded: false,
+        };
+
+        let path_str = path.to_string_lossy();
+        let reply = conn
+            .call_method(
+                Some("org.kde.KWin"),
+                "/Scripting",
+                Some("org.kde.kwin.Scripting"),
+                "loadScript",
+                &(path_str.as_ref(), plugin_name.as_str()),
+            )
+            .map_err(|err| {
+                ExecutionError::CommandFailed(format!("KWin loadScript failed: {err}"))
+            })?;
+
+        let script_id: i32 = reply.body().deserialize().map_err(|err| {
+            ExecutionError::CommandFailed(format!("invalid loadScript reply: {err}"))
+        })?;
+        if script_id < 0 {
+            return Err(ExecutionError::CommandFailed(
+                "KWin loadScript returned -1".into(),
+            ));
+        }
+        guard.loaded = true;
+
+        let obj_path = format!("/Scripting/Script{script_id}");
+        conn.call_method(
+            Some("org.kde.KWin"),
+            obj_path.as_str(),
+            Some("org.kde.kwin.Script"),
+            "run",
+            &(),
+        )
+        .map_err(|err| ExecutionError::CommandFailed(format!("KWin Script.run failed: {err}")))?;
+        Ok(())
+    }
+}
+
+impl WmAdapter for KWinAdapter {
+    fn backend(&self) -> WmBackendKind {
+        WmBackendKind::KWinWayland
+    }
+
+    fn execute(&self, action: WmAction) -> Result<(), ExecutionError> {
+        let mut state = self.state.lock().expect("kwin adapter mutex poisoned");
+        let last_desktop = state.last_desktop;
+        let conn = state.connection()?;
+
+        if let Some(shortcut) = shortcut_name_for(action) {
+            return Self::invoke_shortcut(conn, shortcut);
+        }
+
+        match action {
+            WmAction::SwitchNextDesktop => {
+                let prev = Self::current_desktop(conn)?;
+                Self::call_kwin_void(conn, "nextDesktop")?;
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::SwitchPrevDesktop => {
+                let prev = Self::current_desktop(conn)?;
+                Self::call_kwin_void(conn, "previousDesktop")?;
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::SwitchLastDesktop => {
+                let Some(target) = last_desktop else {
+                    return Ok(());
+                };
+                let prev = Self::current_desktop(conn)?;
+                Self::set_current_desktop(conn, target)?;
+                if prev != target {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::SwitchToDesktop(target) => {
+                let prev = Self::current_desktop(conn)?;
+                Self::set_current_desktop(conn, target)?;
+                if prev != target {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::MoveNextDesktop | WmAction::MovePrevDesktop | WmAction::MoveToDesktop(_) => {
+                let prev = Self::current_desktop(conn)?;
+                let script = build_kwin_script(action, last_desktop).expect("kwin script exists");
+                Self::run_kwin_script(conn, &script)?;
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::MoveLastDesktop => {
+                let Some(target) = last_desktop else {
+                    return Ok(());
+                };
+                let prev = Self::current_desktop(conn)?;
+                let script =
+                    build_kwin_script(WmAction::MoveToDesktop(target), last_desktop).unwrap();
+                Self::run_kwin_script(conn, &script)?;
+                if prev != target {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            other => {
+                let script = build_kwin_script(other, last_desktop).ok_or_else(|| {
+                    ExecutionError::Unsupported(format!("unsupported KWin action: {other:?}"))
+                })?;
+                Self::run_kwin_script(conn, &script)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kwin_adapter_new_is_lazy_without_dbus() {
+        let adapter = KWinAdapter::new();
+        assert_eq!(adapter.backend(), WmBackendKind::KWinWayland);
+    }
+
+    #[test]
+    fn shortcut_name_maps_expected_actions() {
+        assert_eq!(
+            shortcut_name_for(WmAction::FocusLeft),
+            Some("Switch Window Left")
+        );
+        assert_eq!(
+            shortcut_name_for(WmAction::ToggleFullscreen),
+            Some("Window Fullscreen")
+        );
+        assert_eq!(
+            shortcut_name_for(WmAction::MoveNextMonitor),
+            Some("Window to Next Screen")
+        );
+        assert_eq!(shortcut_name_for(WmAction::ToggleFloating), None);
+    }
+
+    #[test]
+    fn build_kwin_script_uses_plasma_6_api_and_guards() {
+        let actions = [
+            WmAction::MoveLeft,
+            WmAction::MoveRight,
+            WmAction::MoveUp,
+            WmAction::MoveDown,
+            WmAction::ResizeGrowWidth,
+            WmAction::ResizeShrinkWidth,
+            WmAction::ResizeGrowHeight,
+            WmAction::ResizeShrinkHeight,
+            WmAction::ToggleFloating,
+            WmAction::MoveNextDesktop,
+            WmAction::MovePrevDesktop,
+            WmAction::MoveLastDesktop,
+            WmAction::MoveToDesktop(2),
+            WmAction::MoveNextDesktopSilent,
+            WmAction::MovePrevDesktopSilent,
+            WmAction::MoveToDesktopSilent(3),
+        ];
+
+        for action in actions {
+            let script = build_kwin_script(action, Some(1))
+                .unwrap_or_else(|| panic!("expected script for {action:?}"));
+            assert!(
+                script.contains("workspace.activeWindow"),
+                "missing activeWindow for {action:?}"
+            );
+            assert!(
+                script.contains("if (!win) return;"),
+                "missing null guard for {action:?}"
+            );
+            assert!(
+                !script.contains("activeClient"),
+                "found Plasma 5 activeClient in {action:?}"
+            );
+        }
+
+        let resize = build_kwin_script(WmAction::ResizeGrowWidth, None).unwrap();
+        assert!(resize.contains("Object.assign({}, win.frameGeometry)"));
+
+        let floating = build_kwin_script(WmAction::ToggleFloating, None).unwrap();
+        assert!(floating.contains("win.tile = null"));
+        assert!(floating.contains("win.setMaximize(false, false)"));
+
+        let to_desktop = build_kwin_script(WmAction::MoveToDesktop(2), None).unwrap();
+        assert!(to_desktop.contains("const idx = 1;"));
+        assert!(to_desktop.contains("idx >= workspace.desktops.length"));
+
+        let silent = build_kwin_script(WmAction::MoveToDesktopSilent(3), None).unwrap();
+        assert!(silent.contains("win.desktops = [target];"));
+        assert!(!silent.contains("workspace.currentDesktop = target"));
+
+        assert!(build_kwin_script(WmAction::MoveLastDesktop, None).is_none());
+    }
+}

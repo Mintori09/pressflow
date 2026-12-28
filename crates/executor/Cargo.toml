@@ -9,3 +9,4 @@ authors.workspace = true
 config = { path = "../config" }
 pressflow_core = { package = "core", path = "../core" }
 thiserror.workspace = true
+zbus = "5"
