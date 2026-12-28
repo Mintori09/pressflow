@@ -1,0 +1,50 @@
+name: CI E2E WM
+on:
+  pull_request:
+    paths:
+      - "crates/executor/**"
+      - "crates/wayland/**"
+      - "crates/ui/**"
+      - "tests/e2e/**"
+      - ".github/workflows/ci-e2e-wm.yml"
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  e2e-sway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install sway headless deps
+        run: sudo apt-get update && sudo apt-get install -y sway foot jq
+      - run: ./tests/e2e/sway-headless.sh
+
+  e2e-niri:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install jq and foot
+        run: sudo apt-get update && sudo apt-get install -y jq foot
+      - run: ./tests/e2e/niri-headless.sh
+
+  e2e-hyprland:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Hyprland deps
+        run: pacman -Sy --noconfirm --needed hyprland jq foot
+      - run: ./tests/e2e/hyprland-headless.sh
+
+  e2e-kwin-virtual:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install KWin virtual deps
+        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus foot
+      - run: ./tests/e2e/kwin-virtual.sh
