@@ -56,6 +56,23 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
         }
+        Some(Commands::Init { force }) => {
+            let target = cli.config.unwrap_or_else(config::user_config_path);
+            match pressflow::init::init_config(&target, force) {
+                Ok(()) => {
+                    println!("Created default configuration at '{}'", target.display());
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Some(Commands::Doctor) => {
+            let target = cli.config.unwrap_or_else(default_config_path);
+            pressflow::doctor::run_doctor(target)
+        }
         Some(Commands::Settings) => {
             if let Err(err) = settings::open_settings() {
                 eprintln!("Failed to open settings window: {err}");

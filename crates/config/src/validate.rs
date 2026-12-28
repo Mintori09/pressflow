@@ -297,9 +297,14 @@ fn validate_nodes(
 #[path = "validate_format.rs"]
 mod validate_format;
 
-use validate_format::{Colors, print_diagnostic};
+pub use validate_format::Colors;
+use validate_format::print_diagnostic;
 
 impl Config {
+    pub fn parse_str(content: &str) -> Result<Self, ConfigError> {
+        toml::from_str(content).map_err(|e| ConfigError::from_toml(e, content))
+    }
+
     pub fn validate(path: PathBuf) -> Result<Self, ConfigError> {
         let c = Colors::detect();
         let tilde_path = Self::to_tilde_path(&path)?.display().to_string();
