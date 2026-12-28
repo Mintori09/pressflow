@@ -1,11 +1,9 @@
-use std::process::Command;
-
 use config::action::WmAction;
 use pressflow_core::ExecutionError;
 
 use crate::{
     spawner,
-    wm_adapter::{WmAdapter, WmBackendKind},
+    wm_adapter::{WM_CLI_TIMEOUT, WmAdapter, WmBackendKind, run_cli_with_timeout},
 };
 
 const NIRI_BIN: &str = "niri";
@@ -152,15 +150,10 @@ impl WmAdapter for NiriAdapter {
                 "niri not found in PATH".into(),
             ));
         }
-        let output = Command::new(NIRI_BIN)
-            .args(&args)
-            .output()
-            .map_err(|err| ExecutionError::CommandFailed(format!("niri failed: {err}")))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+        let (success, _stdout, stderr) = run_cli_with_timeout(NIRI_BIN, &args, WM_CLI_TIMEOUT)?;
+        if !success {
             return Err(ExecutionError::CommandFailed(format!(
-                "niri exited with {}: {}",
-                output.status,
+                "niri failed: {}",
                 stderr.trim()
             )));
         }

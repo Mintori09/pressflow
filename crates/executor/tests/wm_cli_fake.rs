@@ -175,3 +175,14 @@ fn niri_fake_cli_handles_negative_resize_focus_false_and_unsupported() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn wm_cli_timeout_kills_hung_process() {
+    let err = executor::wm_adapter::run_cli_with_timeout(
+        "sleep",
+        &["10".into()],
+        std::time::Duration::from_millis(50),
+    )
+    .unwrap_err();
+    assert!(matches!(err, ExecutionError::CommandFailed(msg) if msg.contains("timed out")));
+}

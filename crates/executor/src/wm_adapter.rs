@@ -1,7 +1,62 @@
-use std::{env, sync::Arc};
+use std::{
+    env,
+    io::Read,
+    process::{Command, Stdio},
+    sync::Arc,
+    thread,
+    time::{Duration, Instant},
+};
 
 use config::action::WmAction;
 use pressflow_core::ExecutionError;
+
+pub const WM_CLI_TIMEOUT: Duration = Duration::from_secs(3);
+
+pub fn run_cli_with_timeout(
+    program: &str,
+    args: &[String],
+    timeout: Duration,
+) -> Result<(bool, String, String), ExecutionError> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|err| ExecutionError::CommandFailed(format!("{program} failed: {err}")))?;
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(ExecutionError::CommandFailed(format!(
+                        "{program} timed out after {}ms",
+                        timeout.as_millis()
+                    )));
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(err) => {
+                return Err(ExecutionError::CommandFailed(format!(
+                    "{program} wait failed: {err}"
+                )));
+            }
+        }
+    };
+
+    let mut stdout = String::new();
+    let mut stderr = String::new();
+    if let Some(mut out) = child.stdout.take() {
+        let _ = out.read_to_string(&mut stdout);
+    }
+    if let Some(mut err) = child.stderr.take() {
+        let _ = err.read_to_string(&mut stderr);
+    }
+    Ok((status.success(), stdout, stderr))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WmBackendKind {

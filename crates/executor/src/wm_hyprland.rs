@@ -1,11 +1,9 @@
-use std::process::Command;
-
 use config::action::WmAction;
 use pressflow_core::ExecutionError;
 
 use crate::{
     spawner,
-    wm_adapter::{WmAdapter, WmBackendKind},
+    wm_adapter::{WM_CLI_TIMEOUT, WmAdapter, WmBackendKind, run_cli_with_timeout},
 };
 
 const HYPRCTL_BIN: &str = "hyprctl";
@@ -76,16 +74,10 @@ impl WmAdapter for HyprlandAdapter {
             ));
         }
         let args = build_hyprctl_args(action);
-        let output = Command::new(HYPRCTL_BIN)
-            .args(&args)
-            .output()
-            .map_err(|err| ExecutionError::CommandFailed(format!("hyprctl failed: {err}")))?;
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if !output.status.success() {
+        let (success, stdout, stderr) = run_cli_with_timeout(HYPRCTL_BIN, &args, WM_CLI_TIMEOUT)?;
+        if !success {
             return Err(ExecutionError::CommandFailed(format!(
-                "hyprctl exited with {}: {}",
-                output.status,
+                "hyprctl failed: {}",
                 stderr.trim()
             )));
         }

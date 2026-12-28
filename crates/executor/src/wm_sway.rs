@@ -1,11 +1,9 @@
-use std::process::Command;
-
 use config::action::WmAction;
 use pressflow_core::ExecutionError;
 
 use crate::{
     spawner,
-    wm_adapter::{WmAdapter, WmBackendKind},
+    wm_adapter::{WM_CLI_TIMEOUT, WmAdapter, WmBackendKind, run_cli_with_timeout},
 };
 
 const SWAYMSG_BIN: &str = "swaymsg";
@@ -129,15 +127,10 @@ impl WmAdapter for SwayAdapter {
             ));
         }
         let args = build_swaymsg_args(action);
-        let output = Command::new(SWAYMSG_BIN)
-            .args(&args)
-            .output()
-            .map_err(|err| ExecutionError::CommandFailed(format!("swaymsg failed: {err}")))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+        let (success, _stdout, stderr) = run_cli_with_timeout(SWAYMSG_BIN, &args, WM_CLI_TIMEOUT)?;
+        if !success {
             return Err(ExecutionError::CommandFailed(format!(
-                "swaymsg exited with {}: {}",
-                output.status,
+                "swaymsg failed: {}",
                 stderr.trim()
             )));
         }
