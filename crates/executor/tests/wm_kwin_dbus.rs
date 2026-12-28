@@ -21,6 +21,7 @@ struct MockState {
     loaded_plugins: Vec<String>,
     set_desktop_calls: Vec<i32>,
     script_ran: bool,
+    krohnkite_loaded: bool,
 }
 
 struct MockKWin {
@@ -78,6 +79,11 @@ impl MockScripting {
             .unloaded_plugins
             .push(plugin_name.to_string());
         true
+    }
+
+    #[zbus(name = "isScriptLoaded")]
+    fn is_script_loaded(&self, name: &str) -> bool {
+        name == "krohnkite" && self.state.lock().unwrap().krohnkite_loaded
     }
 }
 
@@ -178,11 +184,27 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
     adapter.execute(WmAction::SwitchLastDesktop).unwrap();
     adapter.execute(WmAction::MoveLastDesktop).unwrap();
 
-    // 2. Shortcut invocation
+    // 2. Shortcut invocation (Krohnkite off -> Wave 1 shortcut)
     adapter.execute(WmAction::FocusLeft).unwrap();
     assert_eq!(
         state.lock().unwrap().invoked_shortcuts,
         vec!["Switch Window Left"]
+    );
+
+    // 2b. Krohnkite enabled runtime without reconnecting D-Bus
+    state.lock().unwrap().krohnkite_loaded = true;
+    adapter.execute(WmAction::FocusLeft).unwrap();
+    adapter.execute(WmAction::ToggleFloating).unwrap();
+    state.lock().unwrap().krohnkite_loaded = false;
+    adapter.execute(WmAction::FocusLeft).unwrap();
+    assert_eq!(
+        state.lock().unwrap().invoked_shortcuts,
+        vec![
+            "Switch Window Left",
+            "KrohnkiteFocusLeft",
+            "KrohnkiteToggleFloat",
+            "Switch Window Left",
+        ]
     );
 
     // 3. i32 signature & ping-pong last_desktop tracking

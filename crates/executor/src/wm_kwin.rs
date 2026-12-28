@@ -35,6 +35,22 @@ pub fn shortcut_name_for(action: WmAction) -> Option<&'static str> {
 }
 
 #[must_use]
+pub fn krohnkite_shortcut_for(action: WmAction) -> Option<&'static str> {
+    match action {
+        WmAction::FocusLeft => Some("KrohnkiteFocusLeft"),
+        WmAction::FocusRight => Some("KrohnkiteFocusRight"),
+        WmAction::FocusUp => Some("KrohnkiteFocusUp"),
+        WmAction::FocusDown => Some("KrohnkiteFocusDown"),
+        WmAction::MoveLeft => Some("KrohnkiteShiftLeft"),
+        WmAction::MoveRight => Some("KrohnkiteShiftRight"),
+        WmAction::MoveUp => Some("KrohnkiteShiftUp"),
+        WmAction::MoveDown => Some("KrohnkiteShiftDown"),
+        WmAction::ToggleFloating => Some("KrohnkiteToggleFloat"),
+        _ => None,
+    }
+}
+
+#[must_use]
 pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<String> {
     let script = match action {
         WmAction::MoveLeft => format!(
@@ -104,6 +120,7 @@ pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<
 #[derive(Default)]
 struct KWinState {
     conn: Option<Connection>,
+    current_desktop: Option<u32>,
     last_desktop: Option<u32>,
 }
 
@@ -113,6 +130,9 @@ impl KWinState {
             let conn = Connection::session().map_err(|err| {
                 ExecutionError::CommandFailed(format!("failed to connect to session D-Bus: {err}"))
             })?;
+            if let Ok(cur) = KWinAdapter::current_desktop(&conn) {
+                self.current_desktop = Some(cur);
+            }
             self.conn = Some(conn);
         }
         Ok(self.conn.as_ref().expect("connection initialized"))
@@ -289,9 +309,28 @@ impl KWinAdapter {
 }
 
 impl KWinAdapter {
+    fn is_krohnkite_loaded(conn: &Connection) -> bool {
+        conn.call_method(
+            Some("org.kde.KWin"),
+            "/Scripting",
+            Some("org.kde.kwin.Scripting"),
+            "isScriptLoaded",
+            &("krohnkite",),
+        )
+        .ok()
+        .and_then(|reply| reply.body().deserialize::<bool>().ok())
+        .unwrap_or(false)
+    }
+
     fn execute_with_state(state: &mut KWinState, action: WmAction) -> Result<(), ExecutionError> {
         let last_desktop = state.last_desktop;
         let conn = state.connection()?;
+
+        if let Some(krohnkite_shortcut) = krohnkite_shortcut_for(action)
+            && Self::is_krohnkite_loaded(conn)
+        {
+            return Self::invoke_shortcut(conn, krohnkite_shortcut);
+        }
 
         if let Some(shortcut) = shortcut_name_for(action) {
             return Self::invoke_shortcut(conn, shortcut);
@@ -417,6 +456,23 @@ mod tests {
             Some("Window to Next Screen")
         );
         assert_eq!(shortcut_name_for(WmAction::ToggleFloating), None);
+    }
+
+    #[test]
+    fn krohnkite_shortcut_maps_focus_move_and_toggle_float() {
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::FocusLeft),
+            Some("KrohnkiteFocusLeft")
+        );
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::MoveRight),
+            Some("KrohnkiteShiftRight")
+        );
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::ToggleFloating),
+            Some("KrohnkiteToggleFloat")
+        );
+        assert_eq!(krohnkite_shortcut_for(WmAction::ToggleFullscreen), None);
     }
 
     #[test]
