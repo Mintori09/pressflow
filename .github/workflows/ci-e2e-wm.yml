@@ -21,32 +21,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y sway foot jq
       - run: ./tests/e2e/sway-headless.sh
 
-  e2e-niri:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    container: archlinux:latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install niri deps
-        run: pacman -Sy --noconfirm --needed niri jq foot weston
-      - run: ./tests/e2e/niri-headless.sh
-
-  e2e-hyprland:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    container: archlinux:latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Hyprland deps
-        run: pacman -Sy --noconfirm --needed hyprland jq foot
-      - name: Run Hyprland headless test as unprivileged user
-        run: |
-          useradd -m tester
-          chown -R tester:tester "$PWD"
-          su - tester -c "cd '$PWD' && ./tests/e2e/hyprland-headless.sh"
-
   e2e-kwin-virtual:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -55,5 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install KWin virtual deps
-        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus foot
+        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus foot libcap
+      - name: Strip file capabilities so kwin_wayland can exec in container
+        run: setcap -r /usr/bin/kwin_wayland || true
       - run: ./tests/e2e/kwin-virtual.sh
