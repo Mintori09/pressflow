@@ -43,6 +43,8 @@ for _ in $(seq 1 50); do
     sleep 0.1
 done
 
+e2e_wait_wayland_display
+
 "$CLIENT" >/dev/null 2>&1 &
 e2e_track_pid "$!"
 
@@ -60,8 +62,10 @@ if [[ -z "$ORIG_ADDR" || "$ORIG_ADDR" == "0x0" ]]; then
     exit 1
 fi
 
+# Float the single window so resizeactive actually changes width without a neighbor.
+hyprctl dispatch togglefloating active >/dev/null
 ORIG_W="$(hyprctl activewindow -j | jq -r '.size[0]')"
-echo "Initial Hyprland active window addr=$ORIG_ADDR width=$ORIG_W"
+echo "Initial Hyprland active floating window addr=$ORIG_ADDR width=$ORIG_W"
 
 for _ in $(seq 1 3); do
     hyprctl dispatch -- resizeactive 40 0 >/dev/null

@@ -67,3 +67,17 @@ assert_lt() {
         exit 1
     fi
 }
+
+e2e_wait_wayland_display() {
+    local sock
+    for _ in $(seq 1 50); do
+        sock="$(ls "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+        if [[ -n "$sock" ]]; then
+            export WAYLAND_DISPLAY="$(basename "$sock")"
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "FAIL: WAYLAND_DISPLAY socket did not appear in $XDG_RUNTIME_DIR"
+    return 1
+}

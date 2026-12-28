@@ -43,6 +43,8 @@ if [[ -z "${NIRI_SOCKET:-}" ]]; then
     exit 1
 fi
 
+e2e_wait_wayland_display
+
 "$CLIENT" >/dev/null 2>&1 &
 e2e_track_pid "$!"
 

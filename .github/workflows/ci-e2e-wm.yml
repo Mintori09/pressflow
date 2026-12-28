@@ -22,11 +22,12 @@ jobs:
 
   e2e-niri:
     runs-on: ubuntu-latest
+    container: archlinux:latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - name: Install jq and foot
-        run: sudo apt-get update && sudo apt-get install -y jq foot
+      - name: Install niri deps
+        run: pacman -Sy --noconfirm --needed niri jq foot
       - run: ./tests/e2e/niri-headless.sh
 
   e2e-hyprland:
