@@ -28,15 +28,22 @@ fn write_fake_bin(dir: &Path, name: &str, body: &str) {
     fs::set_permissions(&path, perms).unwrap();
 }
 
+struct PathGuard(std::ffi::OsString);
+
+impl Drop for PathGuard {
+    fn drop(&mut self) {
+        unsafe { env::set_var("PATH", &self.0) };
+    }
+}
+
 fn with_fake_path<T>(dir: &Path, f: impl FnOnce() -> T) -> T {
-    let _guard = PATH_LOCK.lock().expect("path lock poisoned");
+    let _guard = PATH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let orig_path = env::var_os("PATH").unwrap_or_default();
     let new_path = format!("{}:{}", dir.display(), orig_path.to_string_lossy());
+    let _restore = PathGuard(orig_path);
     // SAFETY: serialized via PATH_LOCK in integration tests.
     unsafe { env::set_var("PATH", &new_path) };
-    let res = f();
-    unsafe { env::set_var("PATH", orig_path) };
-    res
+    f()
 }
 
 fn read_args(log_path: &Path) -> Vec<String> {

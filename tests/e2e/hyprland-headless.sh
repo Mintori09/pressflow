@@ -31,6 +31,7 @@ general {
 }
 EOF
 
+export AQ_BACKEND=headless
 export WLR_BACKENDS=headless
 export WLR_LIBINPUT_NO_DEVICES=1
 Hyprland -c "$HYPR_CFG" >"$E2E_TMPDIR/hyprland.log" 2>&1 &

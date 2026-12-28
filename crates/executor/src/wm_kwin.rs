@@ -1,5 +1,8 @@
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 use std::{
     env, fs,
+    io::Write,
     path::PathBuf,
     sync::{
         Mutex,
@@ -231,7 +234,14 @@ impl KWinAdapter {
         let pid = std::process::id();
         let plugin_name = format!("pressflow-wm-{pid}-{id}");
         let path = base_dir.join(format!("kwin-{pid}-{id}.js"));
-        fs::write(&path, script).map_err(|err| {
+        let mut opts = fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        let mut file = opts.open(&path).map_err(|err| {
+            ExecutionError::CommandFailed(format!("failed to create KWin script: {err}"))
+        })?;
+        file.write_all(script.as_bytes()).map_err(|err| {
             ExecutionError::CommandFailed(format!("failed to write KWin script: {err}"))
         })?;
 
@@ -278,13 +288,8 @@ impl KWinAdapter {
     }
 }
 
-impl WmAdapter for KWinAdapter {
-    fn backend(&self) -> WmBackendKind {
-        WmBackendKind::KWinWayland
-    }
-
-    fn execute(&self, action: WmAction) -> Result<(), ExecutionError> {
-        let mut state = self.state.lock().expect("kwin adapter mutex poisoned");
+impl KWinAdapter {
+    fn execute_with_state(state: &mut KWinState, action: WmAction) -> Result<(), ExecutionError> {
         let last_desktop = state.last_desktop;
         let conn = state.connection()?;
 
@@ -334,7 +339,9 @@ impl WmAdapter for KWinAdapter {
             }
             WmAction::MoveNextDesktop | WmAction::MovePrevDesktop | WmAction::MoveToDesktop(_) => {
                 let prev = Self::current_desktop(conn)?;
-                let script = build_kwin_script(action, last_desktop).expect("kwin script exists");
+                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
+                    ExecutionError::Unsupported(format!("missing KWin script for {action:?}"))
+                })?;
                 Self::run_kwin_script(conn, &script)?;
                 let after = Self::current_desktop(conn)?;
                 if after != prev {
@@ -347,8 +354,12 @@ impl WmAdapter for KWinAdapter {
                     return Ok(());
                 };
                 let prev = Self::current_desktop(conn)?;
-                let script =
-                    build_kwin_script(WmAction::MoveToDesktop(target), last_desktop).unwrap();
+                let script = build_kwin_script(WmAction::MoveToDesktop(target), last_desktop)
+                    .ok_or_else(|| {
+                        ExecutionError::Unsupported(format!(
+                            "missing KWin script for MoveToDesktop({target})"
+                        ))
+                    })?;
                 Self::run_kwin_script(conn, &script)?;
                 let after = Self::current_desktop(conn)?;
                 if after != prev {
@@ -363,6 +374,21 @@ impl WmAdapter for KWinAdapter {
                 Self::run_kwin_script(conn, &script)
             }
         }
+    }
+}
+
+impl WmAdapter for KWinAdapter {
+    fn backend(&self) -> WmBackendKind {
+        WmBackendKind::KWinWayland
+    }
+
+    fn execute(&self, action: WmAction) -> Result<(), ExecutionError> {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let res = Self::execute_with_state(&mut state, action);
+        if res.is_err() {
+            state.conn = None;
+        }
+        res
     }
 }
 
