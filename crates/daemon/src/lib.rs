@@ -260,12 +260,12 @@ mod tests {
     }
 
     #[test]
-    fn handle_event_run_action_path_rejects_unimplemented_prefix() {
+    fn handle_event_run_action_path_accepts_wm_input_placeholder() {
         let toml = r#"
 [keys]
-w = ["wm:focus_left", "Focus Left"]
+w = ["wm:switch_to_desktop:{input:Desktop}", "Switch Desktop"]
 "#;
-        let path = temp_socket_path("wm-unsupported").with_extension("toml");
+        let path = temp_socket_path("wm-input").with_extension("toml");
         std::fs::write(&path, toml).unwrap();
         let cfg_mgr = Arc::new(ConfigManager::new_or_fallback(path.to_str().unwrap()));
         let mut state = DaemonState::new(cfg_mgr);
@@ -276,7 +276,9 @@ w = ["wm:focus_left", "Focus Left"]
             reply: Some(r_tx),
         });
         let res = r_rx.recv_timeout(Duration::from_millis(50));
-        assert!(matches!(res, Ok(Err(msg)) if msg.contains("wm action is not implemented yet")));
+        assert!(
+            matches!(res, Ok(Err(msg)) if msg.contains("requires interactive confirmation or input"))
+        );
 
         let _ = std::fs::remove_file(&path);
     }
