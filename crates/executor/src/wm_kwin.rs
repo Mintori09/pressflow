@@ -14,7 +14,7 @@ use config::action::WmAction;
 use pressflow_core::ExecutionError;
 use zbus::blocking::Connection;
 
-use crate::wm_adapter::{WmAdapter, WmBackendKind};
+use crate::wm_adapter::{WM_CLI_TIMEOUT, WmAdapter, WmBackendKind};
 
 const MOVE_STEP_PX: i32 = 80;
 const RESIZE_STEP_PX: i32 = 80;
@@ -127,7 +127,14 @@ struct KWinState {
 impl KWinState {
     fn connection(&mut self) -> Result<&Connection, ExecutionError> {
         if self.conn.is_none() {
-            let conn = Connection::session().map_err(|err| {
+            let builder = zbus::blocking::connection::Builder::session()
+                .map_err(|err| {
+                    ExecutionError::CommandFailed(format!(
+                        "failed to build session D-Bus connection: {err}"
+                    ))
+                })?
+                .method_timeout(WM_CLI_TIMEOUT);
+            let conn = builder.build().map_err(|err| {
                 ExecutionError::CommandFailed(format!("failed to connect to session D-Bus: {err}"))
             })?;
             if let Ok(cur) = KWinAdapter::current_desktop(&conn) {
@@ -142,6 +149,7 @@ impl KWinState {
 struct KWinScriptGuard<'a> {
     conn: &'a Connection,
     path: PathBuf,
+    temp_dir: Option<PathBuf>,
     plugin_name: String,
     loaded: bool,
 }
@@ -158,6 +166,9 @@ impl Drop for KWinScriptGuard<'_> {
             );
         }
         let _ = fs::remove_file(&self.path);
+        if let Some(dir) = &self.temp_dir {
+            let _ = fs::remove_dir(dir);
+        }
     }
 }
 
@@ -235,23 +246,47 @@ impl KWinAdapter {
         Ok(())
     }
 
-    fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), ExecutionError> {
-        let base_dir = env::var_os("XDG_RUNTIME_DIR")
-            .map(|dir| PathBuf::from(dir).join("pressflow"))
-            .unwrap_or_else(|| env::temp_dir().join(format!("pressflow-{}", std::process::id())));
+    fn create_script_dir(id: u64, pid: u32) -> Result<(PathBuf, Option<PathBuf>), ExecutionError> {
+        if let Some(dir) = env::var_os("XDG_RUNTIME_DIR") {
+            let base_dir = PathBuf::from(dir).join("pressflow");
+            let mut dir_builder = fs::DirBuilder::new();
+            dir_builder.recursive(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                dir_builder.mode(0o700);
+            }
+            dir_builder.create(&base_dir).map_err(|err| {
+                ExecutionError::CommandFailed(format!(
+                    "failed to create {}: {err}",
+                    base_dir.display()
+                ))
+            })?;
+            return Ok((base_dir, None));
+        }
+
+        let fallback = env::temp_dir().join(format!("pressflow-{pid}-{id}"));
         let mut dir_builder = fs::DirBuilder::new();
-        dir_builder.recursive(true);
+        dir_builder.recursive(false);
         #[cfg(unix)]
         {
             use std::os::unix::fs::DirBuilderExt;
             dir_builder.mode(0o700);
         }
-        dir_builder.create(&base_dir).map_err(|err| {
-            ExecutionError::CommandFailed(format!("failed to create {}: {err}", base_dir.display()))
+        dir_builder.create(&fallback).map_err(|err| {
+            ExecutionError::CommandFailed(format!(
+                "failed to create private temp dir {}: {err}",
+                fallback.display()
+            ))
         })?;
+        Ok((fallback.clone(), Some(fallback)))
+    }
 
+    fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), ExecutionError> {
         let id = SCRIPT_COUNTER.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
+        let (base_dir, temp_dir) = Self::create_script_dir(id, pid)?;
+
         let plugin_name = format!("pressflow-wm-{pid}-{id}");
         let path = base_dir.join(format!("kwin-{pid}-{id}.js"));
         let mut opts = fs::OpenOptions::new();
@@ -259,18 +294,23 @@ impl KWinAdapter {
         #[cfg(unix)]
         opts.mode(0o600);
         let mut file = opts.open(&path).map_err(|err| {
+            if let Some(dir) = &temp_dir {
+                let _ = fs::remove_dir(dir);
+            }
             ExecutionError::CommandFailed(format!("failed to create KWin script: {err}"))
-        })?;
-        file.write_all(script.as_bytes()).map_err(|err| {
-            ExecutionError::CommandFailed(format!("failed to write KWin script: {err}"))
         })?;
 
         let mut guard = KWinScriptGuard {
             conn,
             path: path.clone(),
+            temp_dir,
             plugin_name: plugin_name.clone(),
             loaded: false,
         };
+
+        file.write_all(script.as_bytes()).map_err(|err| {
+            ExecutionError::CommandFailed(format!("failed to write KWin script: {err}"))
+        })?;
 
         let path_str = path.to_string_lossy();
         let reply = conn
@@ -365,6 +405,11 @@ impl KWinAdapter {
                 if after != prev {
                     state.last_desktop = Some(prev);
                 }
+                if after != target {
+                    return Err(ExecutionError::CommandFailed(format!(
+                        "KWin failed to switch to desktop {target} (current: {after})"
+                    )));
+                }
                 Ok(())
             }
             WmAction::SwitchToDesktop(target) => {
@@ -373,6 +418,11 @@ impl KWinAdapter {
                 let after = Self::current_desktop(conn)?;
                 if after != prev {
                     state.last_desktop = Some(prev);
+                }
+                if after != target {
+                    return Err(ExecutionError::CommandFailed(format!(
+                        "KWin failed to switch to desktop {target} (current: {after})"
+                    )));
                 }
                 Ok(())
             }

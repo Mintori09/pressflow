@@ -186,3 +186,26 @@ fn wm_cli_timeout_kills_hung_process() {
     .unwrap_err();
     assert!(matches!(err, ExecutionError::CommandFailed(msg) if msg.contains("timed out")));
 }
+
+#[test]
+fn wm_cli_drains_large_output_without_deadlock() {
+    let (ok, stdout, _stderr) = executor::wm_adapter::run_cli_with_timeout(
+        "sh",
+        &["-c".into(), "head -c 131072 /dev/zero | tr '\\0' a".into()],
+        std::time::Duration::from_secs(2),
+    )
+    .unwrap();
+    assert!(ok);
+    assert_eq!(stdout.len(), 131_072);
+}
+
+#[test]
+fn wm_cli_times_out_when_descendant_holds_pipe_open() {
+    let err = executor::wm_adapter::run_cli_with_timeout(
+        "sh",
+        &["-c".into(), "sleep 5 & exit 0".into()],
+        std::time::Duration::from_millis(150),
+    )
+    .unwrap_err();
+    assert!(matches!(err, ExecutionError::CommandFailed(msg) if msg.contains("timed out")));
+}

@@ -2,7 +2,7 @@ use std::{
     env,
     io::Read,
     process::{Command, Stdio},
-    sync::Arc,
+    sync::{Arc, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -11,6 +11,18 @@ use config::action::WmAction;
 use pressflow_core::ExecutionError;
 
 pub const WM_CLI_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn spawn_pipe_reader(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buf = String::new();
+        if let Some(mut reader) = pipe {
+            let _ = reader.read_to_string(&mut buf);
+        }
+        let _ = tx.send(buf);
+    });
+    rx
+}
 
 pub fn run_cli_with_timeout(
     program: &str,
@@ -23,6 +35,9 @@ pub fn run_cli_with_timeout(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|err| ExecutionError::CommandFailed(format!("{program} failed: {err}")))?;
+
+    let stdout_rx = spawn_pipe_reader(child.stdout.take());
+    let stderr_rx = spawn_pipe_reader(child.stderr.take());
 
     let deadline = Instant::now() + timeout;
     let status = loop {
@@ -47,14 +62,20 @@ pub fn run_cli_with_timeout(
         }
     };
 
-    let mut stdout = String::new();
-    let mut stderr = String::new();
-    if let Some(mut out) = child.stdout.take() {
-        let _ = out.read_to_string(&mut stdout);
-    }
-    if let Some(mut err) = child.stderr.take() {
-        let _ = err.read_to_string(&mut stderr);
-    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    let stdout = stdout_rx.recv_timeout(remaining).map_err(|_| {
+        ExecutionError::CommandFailed(format!(
+            "{program} timed out draining stdout after {}ms",
+            timeout.as_millis()
+        ))
+    })?;
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    let stderr = stderr_rx.recv_timeout(remaining).map_err(|_| {
+        ExecutionError::CommandFailed(format!(
+            "{program} timed out draining stderr after {}ms",
+            timeout.as_millis()
+        ))
+    })?;
     Ok((status.success(), stdout, stderr))
 }
 

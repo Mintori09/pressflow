@@ -24,4 +24,4 @@ g = ["wm:switch_to_desktop:{input:Desktop}", "Go Desktop"]
   ls -la "$XDG_RUNTIME_DIR/pressflow/"
   qdbus6 org.kde.KWin /Scripting
   ```
-  Directory is empty and no leftover `pressflow-wm-*` scripts remain.
+  No leftover `kwin-*.js` files and no leftover `pressflow-wm-*` scripts remain (`pressflow.sock` and `pressflow.lock` are expected while the daemon is running).

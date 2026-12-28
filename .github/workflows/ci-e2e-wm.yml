@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install niri deps
-        run: pacman -Sy --noconfirm --needed niri jq foot
+        run: pacman -Sy --noconfirm --needed niri jq foot weston
       - run: ./tests/e2e/niri-headless.sh
 
   e2e-hyprland:
@@ -41,7 +41,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Hyprland deps
         run: pacman -Sy --noconfirm --needed hyprland jq foot
-      - run: ./tests/e2e/hyprland-headless.sh
+      - name: Run Hyprland headless test as unprivileged user
+        run: |
+          useradd -m tester
+          chown -R tester:tester "$PWD"
+          su - tester -c "cd '$PWD' && ./tests/e2e/hyprland-headless.sh"
 
   e2e-kwin-virtual:
     runs-on: ubuntu-latest

@@ -45,7 +45,7 @@ e2e_track_pid "$!"
 
 FOCUSED_ID=""
 for _ in $(seq 1 50); do
-    FOCUSED_ID="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .id' | head -n1 || true)"
+    FOCUSED_ID="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true and .type == "con") | .id' | head -n1 || true)"
     if [[ -n "$FOCUSED_ID" ]]; then
         break
     fi

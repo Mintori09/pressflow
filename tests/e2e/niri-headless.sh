@@ -18,6 +18,22 @@ fi
 
 e2e_init
 
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+    if command -v weston >/dev/null; then
+        weston --backend=headless --socket=niri-parent >"$E2E_TMPDIR/weston.log" 2>&1 &
+        e2e_track_pid "$!"
+        export WAYLAND_DISPLAY=niri-parent
+        e2e_wait_wayland_display
+    elif command -v sway >/dev/null; then
+        WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >"$E2E_TMPDIR/parent-sway.log" 2>&1 &
+        e2e_track_pid "$!"
+        e2e_wait_wayland_display
+    else
+        echo "SKIP: no WAYLAND_DISPLAY and no nested parent compositor (weston/sway) installed"
+        exit 0
+    fi
+fi
+
 NIRI_CFG="$E2E_TMPDIR/config.kdl"
 cat >"$NIRI_CFG" <<'EOF'
 animations {
