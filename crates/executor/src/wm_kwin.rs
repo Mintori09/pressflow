@@ -262,6 +262,28 @@ impl KWinAdapter {
                     base_dir.display()
                 ))
             })?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let meta = fs::symlink_metadata(&base_dir).map_err(|err| {
+                    ExecutionError::CommandFailed(format!(
+                        "failed to stat {}: {err}",
+                        base_dir.display()
+                    ))
+                })?;
+                if meta.file_type().is_symlink() || !meta.is_dir() {
+                    return Err(ExecutionError::CommandFailed(format!(
+                        "script dir {} is not a real directory",
+                        base_dir.display()
+                    )));
+                }
+                if (meta.permissions().mode() & 0o077) != 0 {
+                    return Err(ExecutionError::CommandFailed(format!(
+                        "script dir {} has insecure permissions",
+                        base_dir.display()
+                    )));
+                }
+            }
             return Ok((base_dir, None));
         }
 
