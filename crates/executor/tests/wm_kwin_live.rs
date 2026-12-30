@@ -5,7 +5,18 @@
 //! Run inside a virtual/VM KWin session with:
 //!   cargo test -p executor --test wm_kwin_live -- --ignored --nocapture
 
-use std::{env, fs, path::PathBuf, sync::mpsc, thread, time::Duration};
+use std::{
+    env, fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        mpsc,
+    },
+    thread,
+    time::Duration,
+};
+
+static PROBE_STEP: AtomicU32 = AtomicU32::new(1);
 
 use config::action::WmAction;
 use executor::{wm_adapter::WmAdapter, wm_kwin::KWinAdapter};
@@ -156,14 +167,23 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
         .expect("connect probe service");
 
     let adapter = KWinAdapter::new();
-    let mut step = 0_u32;
-    let mut probe = |conn: &Connection| {
-        step += 1;
-        thread::sleep(Duration::from_millis(120));
+    let probe = |conn: &Connection| {
+        let step = PROBE_STEP.fetch_add(1, Ordering::Relaxed);
         probe_window_state(conn, &rx, step)
     };
+    let wait_for = |conn: &Connection, pred: &dyn Fn(&WindowState) -> bool| -> WindowState {
+        let mut last = probe(conn);
+        for _ in 0..40 {
+            if pred(&last) {
+                return last;
+            }
+            thread::sleep(Duration::from_millis(50));
+            last = probe(conn);
+        }
+        last
+    };
 
-    let initial = probe(&probe_conn);
+    let initial = wait_for(&probe_conn, &|s| s.width > 0 && s.height > 0);
     assert!(
         initial.width > 0 && initial.height > 0,
         "expected an active window in KWin session, got {initial:?}"
@@ -173,6 +193,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
     adapter
         .execute(WmAction::ToggleFloating)
         .expect("ToggleFloating");
+    thread::sleep(Duration::from_millis(120));
     let before = probe(&probe_conn);
 
     // 2. Resize + Repeat + Focus preservation
@@ -182,7 +203,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
             .execute(WmAction::ResizeShrinkWidth)
             .expect("ResizeShrinkWidth");
     }
-    let after_shrink_w = probe(&probe_conn);
+    let after_shrink_w = wait_for(&probe_conn, &|s| s.width < before.width);
     assert_eq!(
         after_shrink_w.caption, before.caption,
         "active window changed during repeated ResizeShrinkWidth"
@@ -199,7 +220,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
             .execute(WmAction::ResizeGrowWidth)
             .expect("ResizeGrowWidth");
     }
-    let after_grow_w = probe(&probe_conn);
+    let after_grow_w = wait_for(&probe_conn, &|s| s.width > after_shrink_w.width);
     assert_eq!(
         after_grow_w.caption, before.caption,
         "active window changed during repeated ResizeGrowWidth"
@@ -216,7 +237,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
             .execute(WmAction::ResizeShrinkHeight)
             .expect("ResizeShrinkHeight");
     }
-    let after_shrink_h = probe(&probe_conn);
+    let after_shrink_h = wait_for(&probe_conn, &|s| s.height < after_grow_w.height);
     assert!(
         after_shrink_h.height < after_grow_w.height,
         "expected height to shrink: before={}, after={}",
@@ -227,7 +248,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
     adapter
         .execute(WmAction::ResizeGrowHeight)
         .expect("ResizeGrowHeight");
-    let after_grow_h = probe(&probe_conn);
+    let after_grow_h = wait_for(&probe_conn, &|s| s.height > after_shrink_h.height);
     assert!(
         after_grow_h.height > after_shrink_h.height,
         "expected height to grow: before={}, after={}",
@@ -237,7 +258,7 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
 
     // 3. Move window (right/left/down/up)
     adapter.execute(WmAction::MoveRight).expect("MoveRight");
-    let after_right = probe(&probe_conn);
+    let after_right = wait_for(&probe_conn, &|s| s.x > after_grow_h.x);
     assert!(
         after_right.x > after_grow_h.x,
         "expected x to increase: before={}, after={}",
@@ -245,14 +266,14 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
         after_right.x
     );
     adapter.execute(WmAction::MoveLeft).expect("MoveLeft");
-    let after_left = probe(&probe_conn);
+    let after_left = wait_for(&probe_conn, &|s| s.x < after_right.x);
     assert!(after_left.x < after_right.x, "expected x to decrease");
 
     adapter.execute(WmAction::MoveDown).expect("MoveDown");
-    let after_down = probe(&probe_conn);
+    let after_down = wait_for(&probe_conn, &|s| s.y > after_left.y);
     assert!(after_down.y > after_left.y, "expected y to increase");
     adapter.execute(WmAction::MoveUp).expect("MoveUp");
-    let after_up = probe(&probe_conn);
+    let after_up = wait_for(&probe_conn, &|s| s.y < after_down.y);
     assert!(after_up.y < after_down.y, "expected y to decrease");
 
     // 4. Desktop switching & moving (ensure >= 2 desktops)
