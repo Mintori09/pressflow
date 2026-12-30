@@ -23,13 +23,15 @@ jobs:
 
   e2e-kwin-virtual:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     container: archlinux:latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - name: Install KWin virtual deps
-        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus foot libcap
+      - name: Install KWin virtual and Rust deps
+        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus foot libcap rust base-devel
       - name: Strip file capabilities so kwin_wayland can exec in container
         run: setcap -r /usr/bin/kwin_wayland || true
+      - name: Build live KWin E2E test binary
+        run: cargo test -p executor --test wm_kwin_live --no-run
       - run: ./tests/e2e/kwin-virtual.sh

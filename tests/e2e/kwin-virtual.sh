@@ -29,6 +29,16 @@ trap 'kill "\$CLIENT_PID" 2>/dev/null || true' EXIT
 
 sleep 1.5
 
+# Verify /Scripting D-Bus interface responds cleanly
+qdbus6 org.kde.KWin /Scripting >/dev/null
+
+# Run live KWinAdapter E2E test if binary or cargo is available
+if [[ -n "\${KWIN_LIVE_TEST_BIN:-}" && -x "\${KWIN_LIVE_TEST_BIN}" ]]; then
+    "\${KWIN_LIVE_TEST_BIN}" --ignored --nocapture
+elif command -v cargo >/dev/null; then
+    cargo test -p executor --test wm_kwin_live -- --ignored --nocapture
+fi
+
 if [[ -d "\$XDG_RUNTIME_DIR/pressflow" ]]; then
     LEFTOVER=\$(ls -A "\$XDG_RUNTIME_DIR/pressflow" | wc -l)
     if [[ "\$LEFTOVER" -ne 0 ]]; then
@@ -37,10 +47,7 @@ if [[ -d "\$XDG_RUNTIME_DIR/pressflow" ]]; then
     fi
 fi
 
-# Verify /Scripting D-Bus interface responds cleanly
-qdbus6 org.kde.KWin /Scripting >/dev/null
-
-echo "PASS: kwin_wayland --virtual session and scripting interface verified"
+echo "PASS: kwin_wayland --virtual session and KWinAdapter live E2E verified"
 EOF
 chmod +x "$DRIVER"
 

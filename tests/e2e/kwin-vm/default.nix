@@ -35,14 +35,13 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("graphical.target")
-    machine.wait_for_x()
 
-    # Check KWin Scripting D-Bus interface responds cleanly
-    machine.succeed(
+    # Plasma 6 runs on Wayland (not X11); wait for KWin Scripting D-Bus interface
+    machine.wait_until_succeeds(
         "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 qdbus6 org.kde.KWin /Scripting'"
     )
 
-    # TODO(Wave 2): Mount pressflow binary via virtiofs, enable 1.25 scale via kscreen-doctor,
-    # run 50x wm:resize_grow_width stress test, and assert 0 leaked scripts.
+    # TODO(Wave 2): Mount prebuilt wm_kwin_live test binary via virtualisation.sharedDirectories,
+    # enable 1.25 scale via kscreen-doctor, and run wm_kwin_live --ignored --nocapture.
   '';
 }
