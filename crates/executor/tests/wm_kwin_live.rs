@@ -51,10 +51,50 @@ fn pressflow_runtime_dir() -> PathBuf {
         .unwrap_or_else(|| env::temp_dir().join(format!("pressflow-{}", std::process::id())))
 }
 
+struct ProbeScriptGuard<'a> {
+    conn: &'a Connection,
+    dir: PathBuf,
+    script_path: PathBuf,
+    plugin_name: String,
+    loaded: bool,
+}
+
+impl Drop for ProbeScriptGuard<'_> {
+    fn drop(&mut self) {
+        if self.loaded {
+            let _ = self.conn.call_method(
+                Some("org.kde.KWin"),
+                "/Scripting",
+                Some("org.kde.kwin.Scripting"),
+                "unloadScript",
+                &(self.plugin_name.as_str(),),
+            );
+        }
+        let _ = fs::remove_file(&self.script_path);
+        let _ = fs::remove_dir(&self.dir);
+    }
+}
+
 fn probe_window_state(conn: &Connection, rx: &mpsc::Receiver<String>, step: u32) -> WindowState {
-    let dir = env::temp_dir();
-    let script_path = dir.join(format!("pressflow-probe-{}-{step}.js", std::process::id()));
+    let dir = env::temp_dir().join(format!("pressflow-probe-{}-{step}", std::process::id()));
+    let mut dir_builder = fs::DirBuilder::new();
+    dir_builder.recursive(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        dir_builder.mode(0o700);
+    }
+    let _ = fs::remove_dir_all(&dir);
+    dir_builder.create(&dir).expect("create private probe dir");
+    let script_path = dir.join("probe.js");
     let plugin_name = format!("pressflow-probe-{}-{step}", std::process::id());
+    let mut guard = ProbeScriptGuard {
+        conn,
+        dir,
+        script_path: script_path.clone(),
+        plugin_name: plugin_name.clone(),
+        loaded: false,
+    };
     let js = r#"
 const w = workspace.activeWindow;
 const d = workspace.currentDesktop;
@@ -76,6 +116,7 @@ callDBus("org.pressflow.KWinProbe", "/Probe", "org.pressflow.KWinProbe", "report
 "#;
     fs::write(&script_path, js).expect("write probe script");
 
+    guard.loaded = true;
     let script_id: i32 = conn
         .call_method(
             Some("org.kde.KWin"),
@@ -88,7 +129,10 @@ callDBus("org.pressflow.KWinProbe", "/Probe", "org.pressflow.KWinProbe", "report
         .body()
         .deserialize()
         .expect("deserialize script id");
-    assert!(script_id >= 0, "KWin failed to load probe script");
+    if script_id < 0 {
+        guard.loaded = false;
+        panic!("KWin failed to load probe script");
+    }
 
     let obj_path = format!("/Scripting/Script{script_id}");
     conn.call_method(
@@ -104,14 +148,7 @@ callDBus("org.pressflow.KWinProbe", "/Probe", "org.pressflow.KWinProbe", "report
         .recv_timeout(Duration::from_secs(3))
         .expect("timed out waiting for KWin probe callback");
 
-    let _ = conn.call_method(
-        Some("org.kde.KWin"),
-        "/Scripting",
-        Some("org.kde.kwin.Scripting"),
-        "unloadScript",
-        &(plugin_name.as_str(),),
-    );
-    let _ = fs::remove_file(&script_path);
+    drop(guard);
 
     let cols: Vec<&str> = raw.split('|').collect();
     assert_eq!(cols.len(), 7, "unexpected probe payload: {raw}");

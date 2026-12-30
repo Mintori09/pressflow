@@ -2,6 +2,7 @@ name: CI E2E WM
 on:
   pull_request:
     paths:
+      - "crates/config/**"
       - "crates/executor/**"
       - "crates/wayland/**"
       - "crates/ui/**"
@@ -10,6 +11,10 @@ on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   e2e-sway:
@@ -25,11 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container: archlinux:latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Install KWin virtual and Rust deps
-        run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus kitty libcap rust base-devel
+        run: pacman -Syu --noconfirm --needed kwin qt6-tools dbus kitty libcap rust base-devel
       - name: Strip file capabilities so kwin_wayland can exec in container
         run: setcap -r /usr/bin/kwin_wayland || true
       - name: Build live KWin E2E test binary

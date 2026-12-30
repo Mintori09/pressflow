@@ -1,7 +1,7 @@
 use std::{
     env,
     io::{self, Read},
-    os::unix::io::AsRawFd,
+    os::unix::{io::AsRawFd, process::CommandExt},
     process::{Command, Stdio},
     sync::Arc,
     thread,
@@ -53,20 +53,37 @@ pub fn run_cli_with_timeout(
     args: &[String],
     timeout: Duration,
 ) -> Result<(bool, String, String), ExecutionError> {
-    let mut child = Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    // SAFETY: `setpgid(0, 0)` is async-signal-safe and puts the child in its own process group
+    // so timeout cleanup can terminate descendant processes holding pipes open.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setpgid(0, 0) < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut child = cmd
         .spawn()
         .map_err(|err| ExecutionError::CommandFailed(format!("{program} failed: {err}")))?;
+    let child_pid = i32::try_from(child.id()).ok();
 
     let mut stdout_pipe = child.stdout.take();
     let mut stderr_pipe = child.stderr.take();
     if let Some(ref p) = stdout_pipe {
-        let _ = set_nonblocking(p.as_raw_fd());
+        set_nonblocking(p.as_raw_fd()).map_err(|err| {
+            ExecutionError::CommandFailed(format!("{program} stdout fcntl failed: {err}"))
+        })?;
     }
     if let Some(ref p) = stderr_pipe {
-        let _ = set_nonblocking(p.as_raw_fd());
+        set_nonblocking(p.as_raw_fd()).map_err(|err| {
+            ExecutionError::CommandFailed(format!("{program} stderr fcntl failed: {err}"))
+        })?;
     }
 
     let mut stdout_buf = Vec::new();
@@ -103,6 +120,10 @@ pub fn run_cli_with_timeout(
 
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
+            if let Some(pgid) = child_pid {
+                // SAFETY: `pgid` is the child's own process group created via `setpgid(0, 0)`.
+                let _ = unsafe { libc::kill(-pgid, libc::SIGKILL) };
+            }
             if exit_status.is_none() {
                 let _ = child.kill();
                 let _ = child.wait();

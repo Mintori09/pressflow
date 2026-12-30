@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "0 3 * * 0" # Weekly Sunday 03:00 UTC
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   kwin-plasma6-vm:
     runs-on: ubuntu-latest

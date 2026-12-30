@@ -2,8 +2,6 @@ use std::{
     env,
     path::PathBuf,
     sync::{Arc, Mutex},
-    thread,
-    time::Duration,
 };
 
 use config::action::WmAction;
@@ -136,7 +134,7 @@ impl MockKGlobalAccel {
 }
 
 fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connection {
-    let conn = Builder::session()
+    Builder::session()
         .unwrap()
         .name("org.kde.KWin")
         .unwrap()
@@ -178,9 +176,7 @@ fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connecti
         )
         .unwrap()
         .build()
-        .expect("run inside dbus-run-session");
-    thread::sleep(Duration::from_millis(20));
-    conn
+        .expect("run inside dbus-run-session")
 }
 
 fn assert_loaded_paths_cleaned(state: &Arc<Mutex<MockState>>, context: &str) {
@@ -208,6 +204,13 @@ fn assert_loaded_paths_cleaned(state: &Arc<Mutex<MockState>>, context: &str) {
 
 #[test]
 fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
+    if env::var_os("PRESSFLOW_RUN_KWIN_DBUS_TEST").is_none() {
+        eprintln!(
+            "skipping wm_kwin_dbus (set PRESSFLOW_RUN_KWIN_DBUS_TEST=1 inside dbus-run-session)"
+        );
+        return;
+    }
+
     let state = Arc::new(Mutex::new(MockState {
         current_desktop: 1,
         desktop_count: 2,

@@ -99,3 +99,104 @@ pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<
     };
     Some(format!("(() => {{\n{script}\n}})();"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_name_maps_expected_actions() {
+        assert_eq!(
+            shortcut_name_for(WmAction::FocusLeft),
+            Some("Switch Window Left")
+        );
+        assert_eq!(
+            shortcut_name_for(WmAction::ToggleFullscreen),
+            Some("Window Fullscreen")
+        );
+        assert_eq!(
+            shortcut_name_for(WmAction::MoveNextMonitor),
+            Some("Window to Next Screen")
+        );
+        assert_eq!(shortcut_name_for(WmAction::ToggleFloating), None);
+    }
+
+    #[test]
+    fn krohnkite_shortcut_maps_focus_move_and_toggle_float() {
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::FocusLeft),
+            Some("KrohnkiteFocusLeft")
+        );
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::MoveRight),
+            Some("KrohnkiteShiftRight")
+        );
+        assert_eq!(
+            krohnkite_shortcut_for(WmAction::ToggleFloating),
+            Some("KrohnkiteToggleFloat")
+        );
+        assert_eq!(krohnkite_shortcut_for(WmAction::ToggleFullscreen), None);
+    }
+
+    #[test]
+    fn build_kwin_script_uses_plasma_6_api_and_guards() {
+        let actions = [
+            WmAction::MoveLeft,
+            WmAction::MoveRight,
+            WmAction::MoveUp,
+            WmAction::MoveDown,
+            WmAction::ResizeGrowWidth,
+            WmAction::ResizeShrinkWidth,
+            WmAction::ResizeGrowHeight,
+            WmAction::ResizeShrinkHeight,
+            WmAction::ToggleFloating,
+            WmAction::MoveNextDesktop,
+            WmAction::MovePrevDesktop,
+            WmAction::MoveLastDesktop,
+            WmAction::MoveToDesktop(2),
+            WmAction::MoveNextDesktopSilent,
+            WmAction::MovePrevDesktopSilent,
+            WmAction::MoveToDesktopSilent(3),
+        ];
+
+        for action in actions {
+            let script = build_kwin_script(action, Some(1))
+                .unwrap_or_else(|| panic!("expected script for {action:?}"));
+            assert!(
+                script.starts_with("(() => {\n") && script.ends_with("\n})();"),
+                "script must be wrapped in IIFE for QJSEngine: {action:?}"
+            );
+            assert!(
+                script.contains("workspace.activeWindow"),
+                "missing activeWindow for {action:?}"
+            );
+            assert!(
+                script.contains("if (!win) return;"),
+                "missing null guard for {action:?}"
+            );
+            assert!(
+                !script.contains("activeClient"),
+                "found Plasma 5 activeClient in {action:?}"
+            );
+        }
+
+        let resize = build_kwin_script(WmAction::ResizeGrowWidth, None).unwrap();
+        assert!(resize.contains(
+            "win.frameGeometry = { x: g.x, y: g.y, width: g.width + 80, height: g.height }"
+        ));
+
+        let floating = build_kwin_script(WmAction::ToggleFloating, None).unwrap();
+        assert!(floating.contains("win.tile = null"));
+        assert!(floating.contains("win.setMaximize(false, false)"));
+
+        let to_desktop = build_kwin_script(WmAction::MoveToDesktop(2), None).unwrap();
+        assert!(to_desktop.contains("const idx = 1;"));
+        assert!(to_desktop.contains("idx >= workspace.desktops.length"));
+
+        let silent = build_kwin_script(WmAction::MoveToDesktopSilent(3), None).unwrap();
+        assert!(silent.contains("win.desktops = [target];"));
+        assert!(!silent.contains("workspace.currentDesktop = target"));
+
+        assert!(build_kwin_script(WmAction::MoveLastDesktop, None).is_none());
+    }
+}

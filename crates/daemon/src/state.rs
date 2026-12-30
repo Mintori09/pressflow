@@ -1,6 +1,7 @@
 use std::{
     process::{Child, Command},
-    sync::Arc,
+    sync::{Arc, mpsc},
+    thread,
     time::Duration,
 };
 
@@ -25,6 +26,29 @@ enum TimerCommand {
     CancelWatchdog,
 }
 
+struct WmDispatchJob {
+    executor: PressflowExecutor,
+    action: ActionNode,
+    input: Option<String>,
+}
+
+fn spawn_wm_worker() -> mpsc::Sender<WmDispatchJob> {
+    let (tx, rx) = mpsc::channel::<WmDispatchJob>();
+    let _ = thread::Builder::new()
+        .name("pressflow-wm-worker".into())
+        .spawn(move || {
+            while let Ok(mut job) = rx.recv() {
+                if let Err(err) = job
+                    .executor
+                    .execute_with_input(&job.action, job.input.as_deref())
+                {
+                    eprintln!("[daemon] wm action execution failed: {err}");
+                }
+            }
+        });
+    tx
+}
+
 pub struct DaemonState {
     config_manager: Arc<ConfigManager>,
     state_machine: StateMachine,
@@ -36,6 +60,7 @@ pub struct DaemonState {
     watchdog_timer: Option<RegistrationToken>,
     pending_timers: Vec<TimerCommand>,
     executor: PressflowExecutor,
+    wm_tx: mpsc::Sender<WmDispatchJob>,
     last_action: Option<(ActionNode, Option<String>)>,
 }
 
@@ -62,6 +87,7 @@ impl DaemonState {
             watchdog_timer: None,
             pending_timers: Vec::new(),
             executor: PressflowExecutor::new(exec_config),
+            wm_tx: spawn_wm_worker(),
             last_action: None,
         }
     }
@@ -249,9 +275,22 @@ impl DaemonState {
                     self.pending_timers.push(TimerCommand::CancelWatchdog);
                 }
                 StateEffect::ExecuteAction { action, input } => {
-                    match self.executor.execute_with_input(&action, input.as_deref()) {
-                        Ok(_) => self.last_action = Some((action, input)),
-                        Err(err) => eprintln!("[daemon] action execution failed: {err}"),
+                    if action.command.trim_start().starts_with("wm:") {
+                        let job = WmDispatchJob {
+                            executor: self.executor.clone(),
+                            action: action.clone(),
+                            input: input.clone(),
+                        };
+                        if self.wm_tx.send(job).is_ok() {
+                            self.last_action = Some((action, input));
+                        } else {
+                            eprintln!("[daemon] wm worker channel closed");
+                        }
+                    } else {
+                        match self.executor.execute_with_input(&action, input.as_deref()) {
+                            Ok(_) => self.last_action = Some((action, input)),
+                            Err(err) => eprintln!("[daemon] action execution failed: {err}"),
+                        }
                     }
                 }
             }

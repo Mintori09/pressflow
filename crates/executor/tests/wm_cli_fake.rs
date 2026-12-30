@@ -178,6 +178,7 @@ fn niri_fake_cli_handles_negative_resize_focus_false_and_unsupported() {
 
 #[test]
 fn wm_cli_timeout_kills_hung_process() {
+    let _guard = PATH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let err = executor::wm_adapter::run_cli_with_timeout(
         "sleep",
         &["10".into()],
@@ -189,6 +190,7 @@ fn wm_cli_timeout_kills_hung_process() {
 
 #[test]
 fn wm_cli_drains_large_output_without_deadlock() {
+    let _guard = PATH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (ok, stdout, _stderr) = executor::wm_adapter::run_cli_with_timeout(
         "sh",
         &["-c".into(), "head -c 131072 /dev/zero | tr '\\0' a".into()],
@@ -201,6 +203,7 @@ fn wm_cli_drains_large_output_without_deadlock() {
 
 #[test]
 fn wm_cli_times_out_when_descendant_holds_pipe_open() {
+    let _guard = PATH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let start = std::time::Instant::now();
     let err = executor::wm_adapter::run_cli_with_timeout(
         "sh",
