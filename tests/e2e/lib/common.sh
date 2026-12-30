@@ -27,15 +27,13 @@ e2e_cleanup() {
 }
 
 e2e_pick_client() {
-    if command -v foot >/dev/null; then
-        echo "foot"
-    elif command -v weston-simple-egl >/dev/null; then
-        echo "weston-simple-egl"
-    elif command -v weston-terminal >/dev/null; then
-        echo "weston-terminal"
-    else
-        echo ""
-    fi
+    for c in foot kitty konsole alacritty weston-simple-egl weston-terminal; do
+        if command -v "$c" >/dev/null; then
+            echo "$c"
+            return 0
+        fi
+    done
+    echo ""
 }
 
 assert_eq() {

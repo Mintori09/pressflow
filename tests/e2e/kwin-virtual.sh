@@ -17,6 +17,8 @@ if [[ -z "$CLIENT" ]]; then
 fi
 
 e2e_init
+export XDG_CONFIG_HOME="$E2E_TMPDIR/config"
+mkdir -p "$XDG_CONFIG_HOME"
 
 DRIVER="$E2E_TMPDIR/driver.sh"
 cat >"$DRIVER" <<EOF
@@ -51,4 +53,4 @@ echo "PASS: kwin_wayland --virtual session and KWinAdapter live E2E verified"
 EOF
 chmod +x "$DRIVER"
 
-dbus-run-session -- kwin_wayland --virtual --no-lockscreen --exit-with-session "$DRIVER"
+dbus-run-session -- kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --exit-with-session "$DRIVER"

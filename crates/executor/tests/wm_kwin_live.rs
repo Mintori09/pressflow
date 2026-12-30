@@ -176,7 +176,25 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
     let before = probe(&probe_conn);
 
     // 2. Resize + Repeat + Focus preservation
+    // Shrink first so windows that open near full-screen width/height have room to grow back.
     for _ in 0..3 {
+        adapter
+            .execute(WmAction::ResizeShrinkWidth)
+            .expect("ResizeShrinkWidth");
+    }
+    let after_shrink_w = probe(&probe_conn);
+    assert_eq!(
+        after_shrink_w.caption, before.caption,
+        "active window changed during repeated ResizeShrinkWidth"
+    );
+    assert!(
+        after_shrink_w.width < before.width,
+        "expected width to shrink: before={}, after={}",
+        before.width,
+        after_shrink_w.width
+    );
+
+    for _ in 0..2 {
         adapter
             .execute(WmAction::ResizeGrowWidth)
             .expect("ResizeGrowWidth");
@@ -187,21 +205,23 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
         "active window changed during repeated ResizeGrowWidth"
     );
     assert!(
-        after_grow_w.width > before.width,
+        after_grow_w.width > after_shrink_w.width,
         "expected width to grow: before={}, after={}",
-        before.width,
+        after_shrink_w.width,
         after_grow_w.width
     );
 
-    adapter
-        .execute(WmAction::ResizeShrinkWidth)
-        .expect("ResizeShrinkWidth");
-    let after_shrink_w = probe(&probe_conn);
+    for _ in 0..2 {
+        adapter
+            .execute(WmAction::ResizeShrinkHeight)
+            .expect("ResizeShrinkHeight");
+    }
+    let after_shrink_h = probe(&probe_conn);
     assert!(
-        after_shrink_w.width < after_grow_w.width,
-        "expected width to shrink: before={}, after={}",
-        after_grow_w.width,
-        after_shrink_w.width
+        after_shrink_h.height < after_grow_w.height,
+        "expected height to shrink: before={}, after={}",
+        after_grow_w.height,
+        after_shrink_h.height
     );
 
     adapter
@@ -209,30 +229,19 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
         .expect("ResizeGrowHeight");
     let after_grow_h = probe(&probe_conn);
     assert!(
-        after_grow_h.height > after_shrink_w.height,
+        after_grow_h.height > after_shrink_h.height,
         "expected height to grow: before={}, after={}",
-        after_shrink_w.height,
+        after_shrink_h.height,
         after_grow_h.height
-    );
-
-    adapter
-        .execute(WmAction::ResizeShrinkHeight)
-        .expect("ResizeShrinkHeight");
-    let after_shrink_h = probe(&probe_conn);
-    assert!(
-        after_shrink_h.height < after_grow_h.height,
-        "expected height to shrink: before={}, after={}",
-        after_grow_h.height,
-        after_shrink_h.height
     );
 
     // 3. Move window (right/left/down/up)
     adapter.execute(WmAction::MoveRight).expect("MoveRight");
     let after_right = probe(&probe_conn);
     assert!(
-        after_right.x > after_shrink_h.x,
+        after_right.x > after_grow_h.x,
         "expected x to increase: before={}, after={}",
-        after_shrink_h.x,
+        after_grow_h.x,
         after_right.x
     );
     adapter.execute(WmAction::MoveLeft).expect("MoveLeft");
