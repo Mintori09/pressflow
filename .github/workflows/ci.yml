@@ -24,6 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            dbus \
             libfontconfig1-dev \
             libwayland-dev \
             libxkbcommon-dev \
@@ -44,6 +45,9 @@ jobs:
       - name: Run tests
         run: cargo test --all-targets
 
+      - name: Run KWin Mock D-Bus tests
+        run: dbus-run-session -- cargo test -p executor --test wm_kwin_dbus
+
   msrv:
     name: MSRV (1.95)
     runs-on: ubuntu-latest
@@ -54,6 +58,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            dbus \
             libfontconfig1-dev \
             libwayland-dev \
             libxkbcommon-dev \
