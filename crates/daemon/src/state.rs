@@ -1,6 +1,6 @@
 use std::{
     process::{Child, Command},
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, mpsc},
     thread,
     time::Duration,
 };
@@ -26,10 +26,13 @@ enum TimerCommand {
     CancelWatchdog,
 }
 
+type LastActionSlot = Arc<Mutex<Option<(ActionNode, Option<String>)>>>;
+
 struct WmDispatchJob {
     executor: PressflowExecutor,
     action: ActionNode,
     input: Option<String>,
+    last_action: LastActionSlot,
 }
 
 fn spawn_wm_worker() -> mpsc::Sender<WmDispatchJob> {
@@ -38,11 +41,17 @@ fn spawn_wm_worker() -> mpsc::Sender<WmDispatchJob> {
         .name("pressflow-wm-worker".into())
         .spawn(move || {
             while let Ok(mut job) = rx.recv() {
-                if let Err(err) = job
+                match job
                     .executor
                     .execute_with_input(&job.action, job.input.as_deref())
                 {
-                    eprintln!("[daemon] wm action execution failed: {err}");
+                    Ok(_) => {
+                        *job.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some((job.action, job.input));
+                    }
+                    Err(err) => {
+                        eprintln!("[daemon] wm action execution failed: {err}");
+                    }
                 }
             }
         });
@@ -61,7 +70,7 @@ pub struct DaemonState {
     pending_timers: Vec<TimerCommand>,
     executor: PressflowExecutor,
     wm_tx: mpsc::Sender<WmDispatchJob>,
-    last_action: Option<(ActionNode, Option<String>)>,
+    last_action: LastActionSlot,
 }
 
 impl AsMut<WaylandState> for DaemonState {
@@ -88,7 +97,7 @@ impl DaemonState {
             pending_timers: Vec::new(),
             executor: PressflowExecutor::new(exec_config),
             wm_tx: spawn_wm_worker(),
-            last_action: None,
+            last_action: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -191,7 +200,8 @@ impl DaemonState {
                             } else {
                                 let res = self.run_action(&action, None);
                                 if res.is_ok() {
-                                    self.last_action = Some((action, None));
+                                    *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                                        Some((action, None));
                                 }
                                 res
                             }
@@ -206,7 +216,12 @@ impl DaemonState {
                 }
             }
             DaemonEvent::RepeatLast { reply } => {
-                let result = if let Some((action, input)) = self.last_action.clone() {
+                let last = self
+                    .last_action
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                let result = if let Some((action, input)) = last {
                     if action.options.ask {
                         Err("cannot repeat action that requires interactive confirmation".into())
                     } else {
@@ -278,17 +293,19 @@ impl DaemonState {
                     if action.command.trim_start().starts_with("wm:") {
                         let job = WmDispatchJob {
                             executor: self.executor.clone(),
-                            action: action.clone(),
-                            input: input.clone(),
+                            action,
+                            input,
+                            last_action: self.last_action.clone(),
                         };
-                        if self.wm_tx.send(job).is_ok() {
-                            self.last_action = Some((action, input));
-                        } else {
+                        if self.wm_tx.send(job).is_err() {
                             eprintln!("[daemon] wm worker channel closed");
                         }
                     } else {
                         match self.executor.execute_with_input(&action, input.as_deref()) {
-                            Ok(_) => self.last_action = Some((action, input)),
+                            Ok(_) => {
+                                *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                                    Some((action, input));
+                            }
                             Err(err) => eprintln!("[daemon] action execution failed: {err}"),
                         }
                     }
