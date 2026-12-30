@@ -78,15 +78,23 @@ pub fn run_cli_with_timeout(
 
     let mut stdout_pipe = child.stdout.take();
     let mut stderr_pipe = child.stderr.take();
-    if let Some(ref p) = stdout_pipe {
-        set_nonblocking(p.as_raw_fd()).map_err(|err| {
-            ExecutionError::CommandFailed(format!("{program} stdout fcntl failed: {err}"))
-        })?;
+    if let Some(ref p) = stdout_pipe
+        && let Err(err) = set_nonblocking(p.as_raw_fd())
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(ExecutionError::CommandFailed(format!(
+            "{program} stdout fcntl failed: {err}"
+        )));
     }
-    if let Some(ref p) = stderr_pipe {
-        set_nonblocking(p.as_raw_fd()).map_err(|err| {
-            ExecutionError::CommandFailed(format!("{program} stderr fcntl failed: {err}"))
-        })?;
+    if let Some(ref p) = stderr_pipe
+        && let Err(err) = set_nonblocking(p.as_raw_fd())
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(ExecutionError::CommandFailed(format!(
+            "{program} stderr fcntl failed: {err}"
+        )));
     }
 
     let mut stdout_buf = Vec::new();
