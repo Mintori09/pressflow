@@ -1292,7 +1292,9 @@ version = "0.1.0"
 dependencies = [
  "config",
  "core",
+ "libc",
  "thiserror 2.0.21",
+ "zbus 5.19.0",
 ]
 
 [[package]]

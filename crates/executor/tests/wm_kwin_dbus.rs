@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env,
     path::PathBuf,
     sync::{Arc, Mutex},
     thread,
@@ -14,11 +14,13 @@ use zbus::{blocking::connection::Builder, interface};
 #[derive(Default)]
 struct MockState {
     current_desktop: i32,
+    desktop_count: u32,
     next_script_id: i32,
     fail_run: bool,
     unloaded_plugins: Vec<String>,
     invoked_shortcuts: Vec<String>,
     loaded_plugins: Vec<String>,
+    loaded_paths: Vec<PathBuf>,
     set_desktop_calls: Vec<i32>,
     script_ran: bool,
     krohnkite_loaded: bool,
@@ -65,8 +67,9 @@ struct MockScripting {
 #[interface(name = "org.kde.kwin.Scripting")]
 impl MockScripting {
     #[zbus(name = "loadScript")]
-    fn load_script(&self, _path: &str, plugin_name: &str) -> i32 {
+    fn load_script(&self, path: &str, plugin_name: &str) -> i32 {
         let mut s = self.state.lock().unwrap();
+        s.loaded_paths.push(PathBuf::from(path));
         s.loaded_plugins.push(plugin_name.to_string());
         s.next_script_id
     }
@@ -101,6 +104,18 @@ impl MockScript {
             return Err(zbus::fdo::Error::Failed("mock script run failed".into()));
         }
         Ok(())
+    }
+}
+
+struct MockVirtualDesktopManager {
+    state: Arc<Mutex<MockState>>,
+}
+
+#[interface(name = "org.kde.KWin.VirtualDesktopManager")]
+impl MockVirtualDesktopManager {
+    #[zbus(property, name = "count")]
+    fn count(&self) -> u32 {
+        self.state.lock().unwrap().desktop_count
     }
 }
 
@@ -149,6 +164,13 @@ fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connecti
         )
         .unwrap()
         .serve_at(
+            "/VirtualDesktopManager",
+            MockVirtualDesktopManager {
+                state: state.clone(),
+            },
+        )
+        .unwrap()
+        .serve_at(
             "/component/kwin",
             MockKGlobalAccel {
                 state: state.clone(),
@@ -161,24 +183,40 @@ fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connecti
     conn
 }
 
-fn pressflow_runtime_dir() -> PathBuf {
-    env::var_os("XDG_RUNTIME_DIR")
-        .map(|dir| PathBuf::from(dir).join("pressflow"))
-        .unwrap_or_else(|| env::temp_dir().join(format!("pressflow-{}", std::process::id())))
+fn assert_loaded_paths_cleaned(state: &Arc<Mutex<MockState>>, context: &str) {
+    let paths = state.lock().unwrap().loaded_paths.clone();
+    assert!(
+        !paths.is_empty(),
+        "expected recorded script paths ({context})"
+    );
+    let xdg_unset = env::var_os("XDG_RUNTIME_DIR").is_none();
+    for path in paths {
+        assert!(
+            !path.exists(),
+            "temp KWin script leaked ({context}): {}",
+            path.display()
+        );
+        if xdg_unset && let Some(parent) = path.parent() {
+            assert!(
+                !parent.exists(),
+                "fallback temp dir leaked ({context}): {}",
+                parent.display()
+            );
+        }
+    }
 }
 
 #[test]
 fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
     let state = Arc::new(Mutex::new(MockState {
         current_desktop: 1,
+        desktop_count: 2,
         next_script_id: 1,
         ..MockState::default()
     }));
     let _mock_conn = start_mock_services(state.clone());
 
     let adapter = KWinAdapter::new();
-    let runtime_dir = pressflow_runtime_dir();
-    let _ = fs::remove_dir_all(&runtime_dir);
 
     // 1. None last_desktop is a no-op Ok(())
     adapter.execute(WmAction::SwitchLastDesktop).unwrap();
@@ -227,8 +265,15 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
         assert!(s.script_ran);
         assert_eq!(s.unloaded_plugins.len(), 1);
     }
-    let leftover = fs::read_dir(&runtime_dir).map(|rd| rd.count()).unwrap_or(0);
-    assert_eq!(leftover, 0, "temp KWin script leaked");
+    assert_loaded_paths_cleaned(&state, "after script success");
+
+    // 4b. Out-of-range explicit desktop move targets fail instead of silently succeeding
+    let err = adapter.execute(WmAction::MoveToDesktop(3)).unwrap_err();
+    assert!(matches!(err, ExecutionError::CommandFailed(_)));
+    let err = adapter
+        .execute(WmAction::MoveToDesktopSilent(3))
+        .unwrap_err();
+    assert!(matches!(err, ExecutionError::CommandFailed(_)));
 
     // 5. loadScript returns -1 -> Err, NO unloadScript, temp file still deleted
     state.lock().unwrap().next_script_id = -1;
@@ -239,8 +284,7 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
         1,
         "unloadScript must not be called when loadScript returned -1"
     );
-    let leftover = fs::read_dir(&runtime_dir).map(|rd| rd.count()).unwrap_or(0);
-    assert_eq!(leftover, 0, "temp KWin script leaked after loadScript -1");
+    assert_loaded_paths_cleaned(&state, "after loadScript -1");
 
     // 6. run() fails -> Err, unloadScript STILL called, temp file still deleted
     {
@@ -255,6 +299,5 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
         2,
         "unloadScript must be called when run() fails"
     );
-    let leftover = fs::read_dir(&runtime_dir).map(|rd| rd.count()).unwrap_or(0);
-    assert_eq!(leftover, 0, "temp KWin script leaked after run() error");
+    assert_loaded_paths_cleaned(&state, "after run() error");
 }

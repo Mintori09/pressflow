@@ -165,13 +165,18 @@ pub fn dispatch_with_adapter(
     Ok(ExecutionOutcome::Executed)
 }
 
+fn default_wm_adapter() -> &'static std::sync::Arc<dyn crate::wm_adapter::WmAdapter> {
+    static ADAPTER: std::sync::OnceLock<std::sync::Arc<dyn crate::wm_adapter::WmAdapter>> =
+        std::sync::OnceLock::new();
+    ADAPTER.get_or_init(crate::wm_adapter::create_default_adapter)
+}
+
 pub fn dispatch_with_input(
     config: &ExecutorConfig,
     action: &ActionNode,
     input: Option<&str>,
 ) -> Result<ExecutionOutcome, ExecutionError> {
-    let wm = crate::wm_adapter::create_default_adapter();
-    dispatch_with_adapter(config, wm.as_ref(), action, input)
+    dispatch_with_adapter(config, default_wm_adapter().as_ref(), action, input)
 }
 
 pub fn dispatch(

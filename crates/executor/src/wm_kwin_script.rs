@@ -52,13 +52,13 @@ pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<
             "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
         ),
         WmAction::ResizeShrinkWidth => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width = Math.max(100, g.width - {RESIZE_STEP_PX});\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width = Math.min(g.width, Math.max(100, g.width - {RESIZE_STEP_PX}));\nwin.frameGeometry = g;"
         ),
         WmAction::ResizeGrowHeight => format!(
             "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
         ),
         WmAction::ResizeShrinkHeight => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height = Math.max(100, g.height - {RESIZE_STEP_PX});\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height = Math.min(g.height, Math.max(100, g.height - {RESIZE_STEP_PX}));\nwin.frameGeometry = g;"
         ),
         WmAction::ToggleFloating => {
             // On stock floating KWin this is a one-way un-tile / unmaximize.

@@ -201,11 +201,17 @@ fn wm_cli_drains_large_output_without_deadlock() {
 
 #[test]
 fn wm_cli_times_out_when_descendant_holds_pipe_open() {
+    let start = std::time::Instant::now();
     let err = executor::wm_adapter::run_cli_with_timeout(
         "sh",
         &["-c".into(), "sleep 5 & exit 0".into()],
         std::time::Duration::from_millis(150),
     )
     .unwrap_err();
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(2),
+        "timeout drain took too long: {:?}",
+        start.elapsed()
+    );
     assert!(matches!(err, ExecutionError::CommandFailed(msg) if msg.contains("timed out")));
 }

@@ -243,6 +243,9 @@ impl KWinAdapter {
         })?;
 
         let path_str = path.to_string_lossy();
+        // Mark loaded before loadScript so Drop still attempts unloadScript on timeout or
+        // unparsable-reply errors where KWin may have already registered plugin_name.
+        guard.loaded = true;
         let reply = conn
             .call_method(
                 Some("org.kde.KWin"),
@@ -259,11 +262,11 @@ impl KWinAdapter {
             ExecutionError::CommandFailed(format!("invalid loadScript reply: {err}"))
         })?;
         if script_id < 0 {
+            guard.loaded = false;
             return Err(ExecutionError::CommandFailed(
                 "KWin loadScript returned -1".into(),
             ));
         }
-        guard.loaded = true;
 
         let obj_path = format!("/Scripting/Script{script_id}");
         conn.call_method(
@@ -279,6 +282,36 @@ impl KWinAdapter {
 }
 
 impl KWinAdapter {
+    fn desktop_count(conn: &Connection) -> Option<u32> {
+        let reply = conn
+            .call_method(
+                Some("org.kde.KWin"),
+                "/VirtualDesktopManager",
+                Some("org.freedesktop.DBus.Properties"),
+                "Get",
+                &("org.kde.KWin.VirtualDesktopManager", "count"),
+            )
+            .ok()?;
+        let val: zbus::zvariant::OwnedValue = reply.body().deserialize().ok()?;
+        u32::try_from(val).ok()
+    }
+
+    fn validate_desktop_target(conn: &Connection, target: u32) -> Result<(), ExecutionError> {
+        if target == 0 {
+            return Err(ExecutionError::CommandFailed(
+                "KWin desktop index must be >= 1".into(),
+            ));
+        }
+        if let Some(count) = Self::desktop_count(conn)
+            && target > count
+        {
+            return Err(ExecutionError::CommandFailed(format!(
+                "KWin desktop {target} is out of range (available: {count})"
+            )));
+        }
+        Ok(())
+    }
+
     fn is_krohnkite_loaded(conn: &Connection) -> bool {
         conn.call_method(
             Some("org.kde.KWin"),
@@ -356,7 +389,7 @@ impl KWinAdapter {
                 }
                 Ok(())
             }
-            WmAction::MoveNextDesktop | WmAction::MovePrevDesktop | WmAction::MoveToDesktop(_) => {
+            WmAction::MoveNextDesktop | WmAction::MovePrevDesktop => {
                 let prev = Self::current_desktop(conn)?;
                 let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
                     ExecutionError::Unsupported(format!("missing KWin script for {action:?}"))
@@ -368,10 +401,31 @@ impl KWinAdapter {
                 }
                 Ok(())
             }
+            WmAction::MoveToDesktop(target) => {
+                Self::validate_desktop_target(conn, target)?;
+                let prev = Self::current_desktop(conn)?;
+                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
+                    ExecutionError::Unsupported(format!("missing KWin script for {action:?}"))
+                })?;
+                Self::run_kwin_script(conn, &script)?;
+                let after = Self::current_desktop(conn)?;
+                if after != prev {
+                    state.last_desktop = Some(prev);
+                }
+                Ok(())
+            }
+            WmAction::MoveToDesktopSilent(target) => {
+                Self::validate_desktop_target(conn, target)?;
+                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
+                    ExecutionError::Unsupported(format!("missing KWin script for {action:?}"))
+                })?;
+                Self::run_kwin_script(conn, &script)
+            }
             WmAction::MoveLastDesktop => {
                 let Some(target) = last_desktop else {
                     return Ok(());
                 };
+                Self::validate_desktop_target(conn, target)?;
                 let prev = Self::current_desktop(conn)?;
                 let script = build_kwin_script(WmAction::MoveToDesktop(target), last_desktop)
                     .ok_or_else(|| {

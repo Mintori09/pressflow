@@ -22,8 +22,18 @@ if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
     if command -v weston >/dev/null; then
         weston --backend=headless --socket=niri-parent >"$E2E_TMPDIR/weston.log" 2>&1 &
         e2e_track_pid "$!"
-        export WAYLAND_DISPLAY=niri-parent
-        e2e_wait_wayland_display
+        for _ in $(seq 1 50); do
+            if [[ -S "$XDG_RUNTIME_DIR/niri-parent" ]]; then
+                export WAYLAND_DISPLAY=niri-parent
+                break
+            fi
+            sleep 0.1
+        done
+        if [[ "${WAYLAND_DISPLAY:-}" != "niri-parent" ]]; then
+            echo "FAIL: weston niri-parent socket did not appear"
+            cat "$E2E_TMPDIR/weston.log"
+            exit 1
+        fi
     elif command -v sway >/dev/null; then
         WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >"$E2E_TMPDIR/parent-sway.log" 2>&1 &
         e2e_track_pid "$!"
@@ -33,6 +43,8 @@ if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
         exit 0
     fi
 fi
+
+PARENT_DISPLAY="${WAYLAND_DISPLAY:-}"
 
 NIRI_CFG="$E2E_TMPDIR/config.kdl"
 cat >"$NIRI_CFG" <<'EOF'
@@ -59,7 +71,25 @@ if [[ -z "${NIRI_SOCKET:-}" ]]; then
     exit 1
 fi
 
-e2e_wait_wayland_display
+NIRI_DISPLAY=""
+for _ in $(seq 1 50); do
+    for sock in "$XDG_RUNTIME_DIR"/wayland-*; do
+        [[ -S "$sock" ]] || continue
+        name="$(basename "$sock")"
+        if [[ "$name" != "$PARENT_DISPLAY" ]]; then
+            NIRI_DISPLAY="$name"
+            break 2
+        fi
+    done
+    sleep 0.1
+done
+
+if [[ -z "$NIRI_DISPLAY" ]]; then
+    echo "FAIL: niri WAYLAND_DISPLAY socket did not appear"
+    cat "$E2E_TMPDIR/niri.log"
+    exit 1
+fi
+export WAYLAND_DISPLAY="$NIRI_DISPLAY"
 
 "$CLIENT" >/dev/null 2>&1 &
 e2e_track_pid "$!"

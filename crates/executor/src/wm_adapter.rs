@@ -1,8 +1,9 @@
 use std::{
     env,
-    io::Read,
+    io::{self, Read},
+    os::unix::io::AsRawFd,
     process::{Command, Stdio},
-    sync::{Arc, mpsc},
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -12,16 +13,39 @@ use pressflow_core::ExecutionError;
 
 pub const WM_CLI_TIMEOUT: Duration = Duration::from_secs(3);
 
-fn spawn_pipe_reader(pipe: Option<impl Read + Send + 'static>) -> mpsc::Receiver<String> {
-    let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        let mut buf = String::new();
-        if let Some(mut reader) = pipe {
-            let _ = reader.read_to_string(&mut buf);
+fn set_nonblocking(fd: std::os::unix::io::RawFd) -> io::Result<()> {
+    // SAFETY: `fd` is an open pipe descriptor owned by the child process handle.
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: setting `O_NONBLOCK` on an owned pipe descriptor is safe.
+    if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+fn drain_nonblocking<R: Read>(pipe: &mut Option<R>, buf: &mut Vec<u8>) {
+    let Some(reader) = pipe.as_mut() else {
+        return;
+    };
+    let mut chunk = [0u8; 4096];
+    loop {
+        match reader.read(&mut chunk) {
+            Ok(0) => {
+                *pipe = None;
+                break;
+            }
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => break,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(_) => {
+                *pipe = None;
+                break;
+            }
         }
-        let _ = tx.send(buf);
-    });
-    rx
+    }
 }
 
 pub fn run_cli_with_timeout(
@@ -36,47 +60,86 @@ pub fn run_cli_with_timeout(
         .spawn()
         .map_err(|err| ExecutionError::CommandFailed(format!("{program} failed: {err}")))?;
 
-    let stdout_rx = spawn_pipe_reader(child.stdout.take());
-    let stderr_rx = spawn_pipe_reader(child.stderr.take());
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+    if let Some(ref p) = stdout_pipe {
+        let _ = set_nonblocking(p.as_raw_fd());
+    }
+    if let Some(ref p) = stderr_pipe {
+        let _ = set_nonblocking(p.as_raw_fd());
+    }
 
+    let mut stdout_buf = Vec::new();
+    let mut stderr_buf = Vec::new();
+    let mut exit_status = None;
     let deadline = Instant::now() + timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    let _ = child.kill();
-                    let _ = child.wait();
+
+    loop {
+        if exit_status.is_none() {
+            match child.try_wait() {
+                Ok(Some(status)) => exit_status = Some(status),
+                Ok(None) => {}
+                Err(err) => {
                     return Err(ExecutionError::CommandFailed(format!(
-                        "{program} timed out after {}ms",
-                        timeout.as_millis()
+                        "{program} wait failed: {err}"
                     )));
                 }
-                thread::sleep(Duration::from_millis(10));
-            }
-            Err(err) => {
-                return Err(ExecutionError::CommandFailed(format!(
-                    "{program} wait failed: {err}"
-                )));
             }
         }
-    };
 
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    let stdout = stdout_rx.recv_timeout(remaining).map_err(|_| {
-        ExecutionError::CommandFailed(format!(
-            "{program} timed out draining stdout after {}ms",
-            timeout.as_millis()
-        ))
-    })?;
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    let stderr = stderr_rx.recv_timeout(remaining).map_err(|_| {
-        ExecutionError::CommandFailed(format!(
-            "{program} timed out draining stderr after {}ms",
-            timeout.as_millis()
-        ))
-    })?;
-    Ok((status.success(), stdout, stderr))
+        drain_nonblocking(&mut stdout_pipe, &mut stdout_buf);
+        drain_nonblocking(&mut stderr_pipe, &mut stderr_buf);
+
+        if let Some(status) = exit_status
+            && stdout_pipe.is_none()
+            && stderr_pipe.is_none()
+        {
+            return Ok((
+                status.success(),
+                String::from_utf8_lossy(&stdout_buf).into_owned(),
+                String::from_utf8_lossy(&stderr_buf).into_owned(),
+            ));
+        }
+
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            if exit_status.is_none() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            return Err(ExecutionError::CommandFailed(format!(
+                "{program} timed out after {}ms",
+                timeout.as_millis()
+            )));
+        }
+
+        let mut pollfds = Vec::with_capacity(2);
+        if let Some(ref p) = stdout_pipe {
+            pollfds.push(libc::pollfd {
+                fd: p.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+        if let Some(ref p) = stderr_pipe {
+            pollfds.push(libc::pollfd {
+                fd: p.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+
+        if pollfds.is_empty() {
+            thread::sleep(remaining.min(Duration::from_millis(10)));
+        } else {
+            let poll_ms = i32::try_from(remaining.min(Duration::from_millis(20)).as_millis())
+                .unwrap_or(20)
+                .max(1);
+            // SAFETY: `pollfds` points to valid `libc::pollfd` entries with open pipe fds.
+            let _ =
+                unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, poll_ms) };
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
