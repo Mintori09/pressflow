@@ -28,6 +28,7 @@ struct ProbeService {
 
 #[interface(name = "org.pressflow.KWinProbe")]
 impl ProbeService {
+    #[zbus(name = "report")]
     fn report(&self, payload: &str) {
         let _ = self.tx.send(payload.to_owned());
     }
