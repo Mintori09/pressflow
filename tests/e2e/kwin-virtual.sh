@@ -39,6 +39,9 @@ if [[ -n "\${KWIN_LIVE_TEST_BIN:-}" && -x "\${KWIN_LIVE_TEST_BIN}" ]]; then
     "\${KWIN_LIVE_TEST_BIN}" --ignored --nocapture
 elif command -v cargo >/dev/null; then
     cargo test -p executor --test wm_kwin_live -- --ignored --nocapture
+else
+    echo "SKIP: neither executable KWIN_LIVE_TEST_BIN nor cargo is available"
+    exit 0
 fi
 
 if [[ -d "\$XDG_RUNTIME_DIR/pressflow" ]]; then

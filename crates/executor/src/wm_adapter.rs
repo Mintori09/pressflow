@@ -26,12 +26,15 @@ fn set_nonblocking(fd: std::os::unix::io::RawFd) -> io::Result<()> {
     Ok(())
 }
 
-fn drain_nonblocking<R: Read>(pipe: &mut Option<R>, buf: &mut Vec<u8>) {
+fn drain_nonblocking<R: Read>(pipe: &mut Option<R>, buf: &mut Vec<u8>, deadline: Instant) {
     let Some(reader) = pipe.as_mut() else {
         return;
     };
     let mut chunk = [0u8; 4096];
     loop {
+        if Instant::now() >= deadline {
+            break;
+        }
         match reader.read(&mut chunk) {
             Ok(0) => {
                 *pipe = None;
@@ -104,8 +107,8 @@ pub fn run_cli_with_timeout(
             }
         }
 
-        drain_nonblocking(&mut stdout_pipe, &mut stdout_buf);
-        drain_nonblocking(&mut stderr_pipe, &mut stderr_buf);
+        drain_nonblocking(&mut stdout_pipe, &mut stdout_buf, deadline);
+        drain_nonblocking(&mut stderr_pipe, &mut stderr_buf, deadline);
 
         if let Some(status) = exit_status
             && stdout_pipe.is_none()
