@@ -37,28 +37,28 @@ pub fn krohnkite_shortcut_for(action: WmAction) -> Option<&'static str> {
 pub fn build_kwin_script(action: WmAction, last_desktop: Option<u32>) -> Option<String> {
     let script = match action {
         WmAction::MoveLeft => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.x -= {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x - {MOVE_STEP_PX}, y: g.y, width: g.width, height: g.height }};"
         ),
         WmAction::MoveRight => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.x += {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x + {MOVE_STEP_PX}, y: g.y, width: g.width, height: g.height }};"
         ),
         WmAction::MoveUp => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.y -= {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y - {MOVE_STEP_PX}, width: g.width, height: g.height }};"
         ),
         WmAction::MoveDown => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.y += {MOVE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y + {MOVE_STEP_PX}, width: g.width, height: g.height }};"
         ),
         WmAction::ResizeGrowWidth => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y, width: g.width + {RESIZE_STEP_PX}, height: g.height }};"
         ),
         WmAction::ResizeShrinkWidth => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.width = Math.min(g.width, Math.max(100, g.width - {RESIZE_STEP_PX}));\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y, width: Math.min(g.width, Math.max(100, g.width - {RESIZE_STEP_PX})), height: g.height }};"
         ),
         WmAction::ResizeGrowHeight => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height += {RESIZE_STEP_PX};\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y, width: g.width, height: g.height + {RESIZE_STEP_PX} }};"
         ),
         WmAction::ResizeShrinkHeight => format!(
-            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = Object.assign({{}}, win.frameGeometry);\ng.height = Math.min(g.height, Math.max(100, g.height - {RESIZE_STEP_PX}));\nwin.frameGeometry = g;"
+            "const win = workspace.activeWindow;\nif (!win) return;\nconst g = win.frameGeometry;\nwin.frameGeometry = {{ x: g.x, y: g.y, width: g.width, height: Math.min(g.height, Math.max(100, g.height - {RESIZE_STEP_PX})) }};"
         ),
         WmAction::ToggleFloating => {
             // On stock floating KWin this is a one-way un-tile / unmaximize.

@@ -552,7 +552,9 @@ mod tests {
         }
 
         let resize = build_kwin_script(WmAction::ResizeGrowWidth, None).unwrap();
-        assert!(resize.contains("Object.assign({}, win.frameGeometry)"));
+        assert!(resize.contains(
+            "win.frameGeometry = { x: g.x, y: g.y, width: g.width + 80, height: g.height }"
+        ));
 
         let floating = build_kwin_script(WmAction::ToggleFloating, None).unwrap();
         assert!(floating.contains("win.tile = null"));
