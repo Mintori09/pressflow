@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install sway headless deps
         run: sudo apt-get update && sudo apt-get install -y sway foot jq
       - run: ./tests/e2e/sway-headless.sh
@@ -27,7 +27,7 @@ jobs:
     container: archlinux:latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install KWin virtual and Rust deps
         run: pacman -Sy --noconfirm --needed kwin qt6-tools dbus kitty libcap rust base-devel
       - name: Strip file capabilities so kwin_wayland can exec in container
