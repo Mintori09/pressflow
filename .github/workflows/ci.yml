@@ -24,6 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            dbus \
             libfontconfig1-dev \
             libwayland-dev \
             libxkbcommon-dev \
@@ -39,10 +40,17 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Run tests
-        run: cargo test --all-targets
+        env:
+          SLINT_EMIT_DEBUG_INFO: "1"
+        run: cargo test --workspace --all-targets
+
+      - name: Run KWin Mock D-Bus tests
+        env:
+          PRESSFLOW_RUN_KWIN_DBUS_TEST: "1"
+        run: dbus-run-session -- cargo test -p executor --test wm_kwin_dbus
 
   msrv:
     name: MSRV (1.95)
@@ -54,6 +62,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            dbus \
             libfontconfig1-dev \
             libwayland-dev \
             libxkbcommon-dev \
@@ -64,4 +73,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Check MSRV compatibility
-        run: cargo check --all-targets
+        run: cargo check --workspace --all-targets

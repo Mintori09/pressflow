@@ -1,6 +1,7 @@
 use std::{
     process::{Child, Command},
-    sync::Arc,
+    sync::{Arc, Mutex, mpsc},
+    thread,
     time::Duration,
 };
 
@@ -25,6 +26,46 @@ enum TimerCommand {
     CancelWatchdog,
 }
 
+const WM_QUEUE_CAPACITY: usize = 16;
+
+type LastActionSlot = Arc<Mutex<Option<(ActionNode, Option<String>)>>>;
+
+struct WmDispatchJob {
+    executor: PressflowExecutor,
+    action: ActionNode,
+    input: Option<String>,
+    last_action: LastActionSlot,
+    reply: Option<mpsc::SyncSender<Result<(), String>>>,
+}
+
+fn spawn_wm_worker() -> mpsc::SyncSender<WmDispatchJob> {
+    let (tx, rx) = mpsc::sync_channel::<WmDispatchJob>(WM_QUEUE_CAPACITY);
+    let _ = thread::Builder::new()
+        .name("pressflow-wm-worker".into())
+        .spawn(move || {
+            while let Ok(mut job) = rx.recv() {
+                let res = job
+                    .executor
+                    .execute_with_input(&job.action, job.input.as_deref())
+                    .map(|_| ())
+                    .map_err(|err| err.to_string());
+                match &res {
+                    Ok(()) => {
+                        *job.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some((job.action, job.input));
+                    }
+                    Err(err) => {
+                        eprintln!("[daemon] wm action execution failed: {err}");
+                    }
+                }
+                if let Some(reply) = job.reply {
+                    let _ = reply.send(res);
+                }
+            }
+        });
+    tx
+}
+
 pub struct DaemonState {
     config_manager: Arc<ConfigManager>,
     state_machine: StateMachine,
@@ -36,7 +77,8 @@ pub struct DaemonState {
     watchdog_timer: Option<RegistrationToken>,
     pending_timers: Vec<TimerCommand>,
     executor: PressflowExecutor,
-    last_action: Option<(ActionNode, Option<String>)>,
+    wm_tx: mpsc::SyncSender<WmDispatchJob>,
+    last_action: LastActionSlot,
 }
 
 impl AsMut<WaylandState> for DaemonState {
@@ -62,7 +104,8 @@ impl DaemonState {
             watchdog_timer: None,
             pending_timers: Vec::new(),
             executor: PressflowExecutor::new(exec_config),
-            last_action: None,
+            wm_tx: spawn_wm_worker(),
+            last_action: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -153,44 +196,62 @@ impl DaemonState {
                     let _ = r_tx.send(result);
                 }
             }
-            DaemonEvent::RunActionPath { keys, reply } => {
-                let result = match parse_key_path(&keys) {
-                    Ok(path) => {
-                        let cfg = self.config_manager.get();
-                        if let Some(action) = resolve_action_path(&cfg, &path) {
-                            if action.options.ask || action.has_input() {
-                                Err(format!(
+            DaemonEvent::RunActionPath { keys, reply } => match parse_key_path(&keys) {
+                Ok(path) => {
+                    let cfg = self.config_manager.get();
+                    if let Some(action) = resolve_action_path(&cfg, &path) {
+                        if action.options.ask || action.has_input() {
+                            if let Some(r_tx) = reply {
+                                let _ = r_tx.send(Err(format!(
                                     "action at '{keys}' requires interactive confirmation or input"
-                                ))
-                            } else {
-                                let res = self.run_action(&action, None);
-                                if res.is_ok() {
-                                    self.last_action = Some((action, None));
-                                }
-                                res
+                                )));
                             }
+                        } else if action.command.trim_start().starts_with("wm:") {
+                            self.dispatch_wm_job(action, None, reply);
                         } else {
-                            Err(format!("no action found for key path: {keys}"))
+                            let res = self.run_action(&action, None);
+                            if res.is_ok() {
+                                *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                                    Some((action, None));
+                            }
+                            if let Some(r_tx) = reply {
+                                let _ = r_tx.send(res);
+                            }
+                        }
+                    } else if let Some(r_tx) = reply {
+                        let _ = r_tx.send(Err(format!("no action found for key path: {keys}")));
+                    }
+                }
+                Err(err) => {
+                    if let Some(r_tx) = reply {
+                        let _ = r_tx.send(Err(err));
+                    }
+                }
+            },
+            DaemonEvent::RepeatLast { reply } => {
+                let last = self
+                    .last_action
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                if let Some((action, input)) = last {
+                    if action.options.ask {
+                        if let Some(r_tx) = reply {
+                            let _ = r_tx.send(Err(
+                                "cannot repeat action that requires interactive confirmation"
+                                    .into(),
+                            ));
+                        }
+                    } else if action.command.trim_start().starts_with("wm:") {
+                        self.dispatch_wm_job(action, input, reply);
+                    } else {
+                        let res = self.run_action(&action, input.as_deref());
+                        if let Some(r_tx) = reply {
+                            let _ = r_tx.send(res);
                         }
                     }
-                    Err(err) => Err(err),
-                };
-                if let Some(r_tx) = reply {
-                    let _ = r_tx.send(result);
-                }
-            }
-            DaemonEvent::RepeatLast { reply } => {
-                let result = if let Some((action, input)) = self.last_action.clone() {
-                    if action.options.ask {
-                        Err("cannot repeat action that requires interactive confirmation".into())
-                    } else {
-                        self.run_action(&action, input.as_deref())
-                    }
-                } else {
-                    Err("no previous action".into())
-                };
-                if let Some(r_tx) = reply {
-                    let _ = r_tx.send(result);
+                } else if let Some(r_tx) = reply {
+                    let _ = r_tx.send(Err("no previous action".into()));
                 }
             }
             DaemonEvent::ConfigChanged
@@ -249,11 +310,43 @@ impl DaemonState {
                     self.pending_timers.push(TimerCommand::CancelWatchdog);
                 }
                 StateEffect::ExecuteAction { action, input } => {
-                    match self.executor.execute_with_input(&action, input.as_deref()) {
-                        Ok(_) => self.last_action = Some((action, input)),
-                        Err(err) => eprintln!("[daemon] action execution failed: {err}"),
+                    if action.command.trim_start().starts_with("wm:") {
+                        self.dispatch_wm_job(action, input, None);
+                    } else {
+                        match self.executor.execute_with_input(&action, input.as_deref()) {
+                            Ok(_) => {
+                                *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
+                                    Some((action, input));
+                            }
+                            Err(err) => eprintln!("[daemon] action execution failed: {err}"),
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    fn dispatch_wm_job(
+        &self,
+        action: ActionNode,
+        input: Option<String>,
+        reply: Option<mpsc::SyncSender<Result<(), String>>>,
+    ) {
+        let job = WmDispatchJob {
+            executor: self.executor.clone(),
+            action,
+            input,
+            last_action: self.last_action.clone(),
+            reply,
+        };
+        if let Err(err) = self.wm_tx.try_send(job) {
+            let (msg, job) = match err {
+                mpsc::TrySendError::Full(job) => ("wm action queue is full; dropping request", job),
+                mpsc::TrySendError::Disconnected(job) => ("wm worker channel closed", job),
+            };
+            eprintln!("[daemon] {msg}");
+            if let Some(r_tx) = job.reply {
+                let _ = r_tx.send(Err(msg.into()));
             }
         }
     }

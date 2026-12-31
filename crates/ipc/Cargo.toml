@@ -8,7 +8,7 @@ authors.workspace = true
 [dependencies]
 calloop.workspace = true
 ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
-zbus = "6.5.0"
+zbus.workspace = true
 indexmap.workspace = true
 rustix = { version = "1.1.6", features = ["process"] }
 dirs = "7.0.0"

@@ -27,11 +27,13 @@ authors = ["mintori"]
 arc-swap = "1.9.5"
 calloop = "0.14.5"
 indexmap = { version = "2.14.2", features = ["serde"] }
+libc = "0.2"
 notify = "9.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
 slint = "1.19.1"
 thiserror = "2.0.21"
 toml = { version = "1.2.3", features = ["preserve_order"] }
+zbus = "6.5.0"
 
 [profile.dev]
 incremental = true

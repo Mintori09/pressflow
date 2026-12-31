@@ -10,9 +10,16 @@ pub mod target;
 pub mod terminal;
 pub mod wm_actions;
 pub mod wm_adapter;
+pub mod wm_hyprland;
+pub mod wm_kwin;
+pub mod wm_niri;
+pub mod wm_sway;
+
+use std::{fmt, sync::Arc};
 
 use config::model::{ActionNode, BehaviorConfig};
 use pressflow_core::{ActionExecutor, ExecutionError, ExecutionOutcome};
+use wm_adapter::{WmAdapter, create_default_adapter};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutorConfig {
@@ -29,15 +36,30 @@ impl From<&BehaviorConfig> for ExecutorConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PressflowExecutor {
     config: ExecutorConfig,
+    wm: Arc<dyn WmAdapter>,
+}
+
+impl fmt::Debug for PressflowExecutor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PressflowExecutor")
+            .field("config", &self.config)
+            .field("wm_backend", &self.wm.backend())
+            .finish()
+    }
 }
 
 impl PressflowExecutor {
     #[must_use]
     pub fn new(config: ExecutorConfig) -> Self {
-        Self { config }
+        Self::with_wm_adapter(config, create_default_adapter())
+    }
+
+    #[must_use]
+    pub fn with_wm_adapter(config: ExecutorConfig, wm: Arc<dyn WmAdapter>) -> Self {
+        Self { config, wm }
     }
 
     #[must_use]
@@ -54,7 +76,7 @@ impl PressflowExecutor {
         action: &ActionNode,
         input: Option<&str>,
     ) -> Result<ExecutionOutcome, ExecutionError> {
-        actions::dispatch_with_input(&self.config, action, input)
+        actions::dispatch_with_adapter(&self.config, self.wm.as_ref(), action, input)
     }
 }
 

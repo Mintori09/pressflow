@@ -8,7 +8,7 @@ use std::{
 use indexmap::IndexMap;
 
 use crate::{
-    action::{ActionParseError, MediaAction, VolumeAction},
+    action::{ActionParseError, MediaAction, VolumeAction, WmAction},
     error::ConfigError,
     key_binding::KeyBinding,
     model::{ChordNode, Config},
@@ -16,36 +16,6 @@ use crate::{
 
 const VALID_PREFIXES: &[&str] = &[
     "app:", "cmd:", "snippet:", "key:", "wm:", "media:", "volume:", "http://", "https://",
-];
-
-const VALID_WM_ACTIONS: &[&str] = &[
-    "focus_left",
-    "focus_right",
-    "focus_up",
-    "focus_down",
-    "move_left",
-    "move_right",
-    "move_up",
-    "move_down",
-    "resize_grow_width",
-    "resize_shrink_width",
-    "resize_grow_height",
-    "resize_shrink_height",
-    "toggle_floating",
-    "toggle_fullscreen",
-    "move_next_desktop",
-    "move_prev_desktop",
-    "move_last_desktop",
-    "move_to_desktop",
-    "move_next_desktop_silent",
-    "move_prev_desktop_silent",
-    "move_to_desktop_silent",
-    "switch_next_desktop",
-    "switch_prev_desktop",
-    "switch_last_desktop",
-    "switch_to_desktop",
-    "move_next_monitor",
-    "move_prev_monitor",
 ];
 
 #[derive(Debug, Clone)]
@@ -185,13 +155,17 @@ fn validate_action_payload(node_path: &str, command: &str, report: &mut Validate
             report.error(node_path, format!("{node_path}: {err}"), Some(help));
         }
     } else if let Some(arg) = command.strip_prefix("wm:")
-        && !VALID_WM_ACTIONS.contains(&arg)
+        && let Err(err) = WmAction::validate_template(arg)
     {
-        report.error(
-            node_path,
-            format!("{node_path}: unknown wm action '{arg}'"),
-            None,
-        );
+        let help = match err {
+            ActionParseError::MissingDesktopIndex(_) | ActionParseError::InvalidDesktopIndex(_) => {
+                "Provide a 1-based desktop index (e.g. switch_to_desktop:2) or {input:Desktop}."
+            }
+            _ => {
+                "Use a valid wm action name (e.g. focus_left, toggle_floating, switch_to_desktop:2)."
+            }
+        };
+        report.error(node_path, format!("{node_path}: {err}"), Some(help));
     }
 }
 

@@ -56,3 +56,42 @@ fn invalid_media_volume_wm_rejected() {
     let report = validate(&cfg);
     assert_eq!(report.errors.len(), 3, "{:?}", report.errors);
 }
+
+#[test]
+fn valid_wm_actions_and_placeholders_accepted() {
+    let cfg: Config = toml::from_str(
+        r#"
+        [keys]
+        a = ["wm:focus_left", "Focus Left"]
+        b = ["wm:switch_to_desktop:1", "Desktop 1"]
+        c = ["wm:switch_to_desktop:9", "Desktop 9"]
+        d = ["wm:move_to_desktop:3", "Move to 3"]
+        e = ["wm:move_to_desktop_silent:2", "Move silent 2"]
+        f = ["wm:switch_to_desktop:{input:Desktop}", "Switch desktop"]
+        g = ["wm:move_to_desktop:{input}", "Move desktop"]
+        "#,
+    )
+    .unwrap();
+    let report = validate(&cfg);
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+}
+
+#[test]
+fn invalid_wm_desktop_indices_and_extras_rejected() {
+    let cfg: Config = toml::from_str(
+        r#"
+        [keys]
+        a = ["wm:switch_to_desktop", "Missing"]
+        b = ["wm:switch_to_desktop:", "Empty"]
+        c = ["wm:switch_to_desktop:0", "Zero"]
+        d = ["wm:switch_to_desktop:+1", "Plus"]
+        e = ["wm:switch_to_desktop:abc", "Non-numeric"]
+        f = ["wm:switch_to_desktop:{input:Desktop}foo", "Partial"]
+        g = ["wm:switch_to_desktop:{input:Desktop}:2", "Extra colon"]
+        h = ["wm:focus_left:2", "Unexpected arg"]
+        "#,
+    )
+    .unwrap();
+    let report = validate(&cfg);
+    assert_eq!(report.errors.len(), 8, "{:?}", report.errors);
+}
