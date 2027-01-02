@@ -31,8 +31,20 @@ jobs:
       - uses: cachix/install-nix-action@v32
         with:
           nix_path: nixpkgs=channel:nixos-unstable
+      - name: Build pressflow binary for VM E2E
+        run: |
+          if [ -e /dev/kvm ]; then
+            cargo build --release -p ui --bin pressflow
+          fi
       - name: Run NixOS KWin Plasma 6 VM test
         run: |
           if [ -e /dev/kvm ]; then
-            nix-build tests/e2e/kwin-vm/default.nix
+            nix-build tests/e2e/kwin-vm/default.nix --argstr binDir "$PWD/target/release"
           fi
+      - name: Upload VM E2E failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kwin-plasma6-vm-failure
+          path: result/*.png
+          if-no-files-found: ignore

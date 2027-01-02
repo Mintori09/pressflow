@@ -8,6 +8,8 @@ use crate::wm_adapter::{WmAdapter, WmBackendKind};
 
 #[path = "wm_kwin_bridge.rs"]
 mod bridge;
+#[path = "wm_kwin_listener.rs"]
+mod listener;
 #[path = "wm_kwin_runner.rs"]
 mod runner;
 #[path = "wm_kwin_script.rs"]
@@ -149,6 +151,8 @@ impl KWinAdapter {
         Ok(())
     }
 
+    /// Best-effort check: fall back to `false` so a missing script or D-Bus hiccup
+    /// does not block standard KWin shortcuts.
     fn is_krohnkite_loaded(conn: &Connection) -> bool {
         conn.call_method(
             Some("org.kde.KWin"),
@@ -180,11 +184,97 @@ impl KWinAdapter {
         runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)
     }
 
+    fn with_desktop_transition(
+        conn: &Connection,
+        op: impl FnOnce() -> Result<(), KWinExecError>,
+    ) -> Result<(u32, u32), KWinExecError> {
+        let prev = Self::current_desktop(conn)?;
+        op()?;
+        let after = Self::current_desktop(conn)?;
+        Ok((prev, after))
+    }
+
+    fn switch_to_desktop(conn: &Connection, target: u32) -> Result<(u32, u32), KWinExecError> {
+        let (prev, after) =
+            Self::with_desktop_transition(conn, || Self::set_current_desktop(conn, target))?;
+        if after != target {
+            return Err(KWinExecError::logical(ExecutionError::CommandFailed(
+                format!("KWin failed to switch to desktop {target} (current: {after})"),
+            )));
+        }
+        Ok((prev, after))
+    }
+
+    fn run_action_script(
+        conn: &Connection,
+        action: WmAction,
+        last_desktop: Option<u32>,
+    ) -> Result<(), KWinExecError> {
+        let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
+            KWinExecError::logical(ExecutionError::Unsupported(format!(
+                "missing KWin script for {action:?}"
+            )))
+        })?;
+        runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)
+    }
+
+    fn dispatch_desktop_or_script(
+        conn: &Connection,
+        action: WmAction,
+        last_desktop: Option<u32>,
+    ) -> Result<Option<(u32, u32)>, KWinExecError> {
+        match action {
+            WmAction::SwitchNextDesktop => {
+                Self::with_desktop_transition(conn, || Self::call_kwin_void(conn, "nextDesktop"))
+                    .map(Some)
+            }
+            WmAction::SwitchPrevDesktop => Self::with_desktop_transition(conn, || {
+                Self::call_kwin_void(conn, "previousDesktop")
+            })
+            .map(Some),
+            WmAction::SwitchLastDesktop => {
+                let Some(target) = last_desktop else {
+                    return Ok(None);
+                };
+                Self::switch_to_desktop(conn, target).map(Some)
+            }
+            WmAction::SwitchToDesktop(target) => Self::switch_to_desktop(conn, target).map(Some),
+            WmAction::MoveNextDesktop | WmAction::MovePrevDesktop | WmAction::MoveToDesktop(_) => {
+                if let WmAction::MoveToDesktop(target) = action {
+                    Self::validate_desktop_target(conn, target)?;
+                }
+                Self::with_desktop_transition(conn, || {
+                    Self::run_action_script(conn, action, last_desktop)
+                })
+                .map(Some)
+            }
+            WmAction::MoveToDesktopSilent(target) => {
+                Self::validate_desktop_target(conn, target)?;
+                Self::run_action_script(conn, action, last_desktop)?;
+                Ok(None)
+            }
+            WmAction::MoveLastDesktop => {
+                let Some(target) = last_desktop else {
+                    return Ok(None);
+                };
+                Self::validate_desktop_target(conn, target)?;
+                Self::with_desktop_transition(conn, || {
+                    Self::run_action_script(conn, WmAction::MoveToDesktop(target), last_desktop)
+                })
+                .map(Some)
+            }
+            other => {
+                Self::run_action_script(conn, other, last_desktop)?;
+                Ok(None)
+            }
+        }
+    }
+
     fn execute_with_state(state: &mut KWinState, action: WmAction) -> Result<(), KWinExecError> {
-        let last_desktop = state.last_desktop;
         // Establish the connection first so a lazily started watcher is active
         // before we snapshot the most recently tracked active window.
-        state.connection()?;
+        state.ensure_connected()?;
+        let last_desktop = state.last_desktop();
         let target_window = state.last_active_window();
         let conn = state.connection()?;
 
@@ -202,134 +292,46 @@ impl KWinAdapter {
             return Self::invoke_shortcut(conn, shortcut);
         }
 
-        match action {
-            WmAction::SwitchNextDesktop => {
-                let prev = Self::current_desktop(conn)?;
-                Self::call_kwin_void(conn, "nextDesktop")?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                Ok(())
-            }
-            WmAction::SwitchPrevDesktop => {
-                let prev = Self::current_desktop(conn)?;
-                Self::call_kwin_void(conn, "previousDesktop")?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                Ok(())
-            }
-            WmAction::SwitchLastDesktop => {
-                let Some(target) = last_desktop else {
-                    return Ok(());
-                };
-                let prev = Self::current_desktop(conn)?;
-                Self::set_current_desktop(conn, target)?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                if after != target {
-                    return Err(KWinExecError::logical(ExecutionError::CommandFailed(
-                        format!("KWin failed to switch to desktop {target} (current: {after})"),
-                    )));
-                }
-                Ok(())
-            }
-            WmAction::SwitchToDesktop(target) => {
-                let prev = Self::current_desktop(conn)?;
-                Self::set_current_desktop(conn, target)?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                if after != target {
-                    return Err(KWinExecError::logical(ExecutionError::CommandFailed(
-                        format!("KWin failed to switch to desktop {target} (current: {after})"),
-                    )));
-                }
-                Ok(())
-            }
-            WmAction::MoveNextDesktop | WmAction::MovePrevDesktop => {
-                let prev = Self::current_desktop(conn)?;
-                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
-                    KWinExecError::logical(ExecutionError::Unsupported(format!(
-                        "missing KWin script for {action:?}"
-                    )))
-                })?;
-                runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                Ok(())
-            }
-            WmAction::MoveToDesktop(target) => {
-                Self::validate_desktop_target(conn, target)?;
-                let prev = Self::current_desktop(conn)?;
-                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
-                    KWinExecError::logical(ExecutionError::Unsupported(format!(
-                        "missing KWin script for {action:?}"
-                    )))
-                })?;
-                runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                Ok(())
-            }
-            WmAction::MoveToDesktopSilent(target) => {
-                Self::validate_desktop_target(conn, target)?;
-                let script = build_kwin_script(action, last_desktop).ok_or_else(|| {
-                    KWinExecError::logical(ExecutionError::Unsupported(format!(
-                        "missing KWin script for {action:?}"
-                    )))
-                })?;
-                runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)
-            }
-            WmAction::MoveLastDesktop => {
-                let Some(target) = last_desktop else {
-                    return Ok(());
-                };
-                Self::validate_desktop_target(conn, target)?;
-                let prev = Self::current_desktop(conn)?;
-                let script = build_kwin_script(WmAction::MoveToDesktop(target), last_desktop)
-                    .ok_or_else(|| {
-                        KWinExecError::logical(ExecutionError::Unsupported(format!(
-                            "missing KWin script for MoveToDesktop({target})"
-                        )))
-                    })?;
-                runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)?;
-                let after = Self::current_desktop(conn)?;
-                if after != prev {
-                    state.last_desktop = Some(prev);
-                }
-                Ok(())
-            }
-            other => {
-                let script = build_kwin_script(other, last_desktop).ok_or_else(|| {
-                    KWinExecError::logical(ExecutionError::Unsupported(format!(
-                        "unsupported KWin action: {other:?}"
-                    )))
-                })?;
-                runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)
+        if let Some((prev, after)) = Self::dispatch_desktop_or_script(conn, action, last_desktop)? {
+            state.record_desktop_transition(prev, after);
+        }
+        Ok(())
+    }
+
+    fn lock_state(&self) -> (MutexGuard<'_, KWinState>, Option<KWinState>) {
+        match self.state.lock() {
+            Ok(guard) => (guard, None),
+            Err(poisoned) => {
+                let mut guard = poisoned.into_inner();
+                let old_state = std::mem::take(&mut *guard);
+                self.state.clear_poison();
+                (guard, Some(old_state))
             }
         }
     }
-}
 
-impl KWinAdapter {
-    fn lock_state(&self) -> MutexGuard<'_, KWinState> {
-        match self.state.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut guard = poisoned.into_inner();
-                *guard = KWinState::default();
-                self.state.clear_poison();
-                guard
+    fn with_state<T>(
+        &self,
+        f: impl FnOnce(&mut KWinState) -> Result<T, KWinExecError>,
+    ) -> Result<T, ExecutionError> {
+        let (mut state, old_state) = self.lock_state();
+        let res = f(&mut state);
+        match res {
+            Ok(val) => {
+                drop(state);
+                drop(old_state);
+                Ok(val)
+            }
+            Err(exec_err) => {
+                let listener = exec_err
+                    .reset_conn
+                    .then(|| state.reset_connection())
+                    .flatten();
+                // Drop the state lock before joining listener threads or dropping old state.
+                drop(state);
+                drop(old_state);
+                drop(listener);
+                Err(exec_err.err)
             }
         }
     }
@@ -341,30 +343,11 @@ impl WmAdapter for KWinAdapter {
     }
 
     fn execute(&self, action: WmAction) -> Result<(), ExecutionError> {
-        let mut state = self.lock_state();
-        match Self::execute_with_state(&mut state, action) {
-            Ok(()) => Ok(()),
-            Err(exec_err) => {
-                if exec_err.reset_conn {
-                    state.reset_connection();
-                }
-                Err(exec_err.err)
-            }
-        }
+        self.with_state(|state| Self::execute_with_state(state, action))
     }
 
     fn prepare(&self) -> Result<(), ExecutionError> {
-        let mut state = self.lock_state();
-        let result = state.connection().map(|_| ());
-        match result {
-            Ok(()) => Ok(()),
-            Err(exec_err) => {
-                if exec_err.reset_conn {
-                    state.reset_connection();
-                }
-                Err(exec_err.err)
-            }
-        }
+        self.with_state(KWinState::ensure_connected)
     }
 }
 
@@ -382,21 +365,23 @@ mod tests {
     fn poisoned_state_resets_to_default() {
         let adapter = KWinAdapter::new();
         let poison = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut guard = adapter.state.lock().unwrap();
-            guard.last_desktop = Some(7);
+            let guard = adapter.state.lock().unwrap();
+            guard.record_desktop_transition(7, 8);
             panic!("poison kwin state");
         }));
         assert!(poison.is_err());
-        let mut guard = adapter.lock_state();
-        assert_eq!(guard.last_desktop, None);
-        assert!(guard.conn.is_none());
+        let (guard, old_state) = adapter.lock_state();
+        assert_eq!(guard.last_desktop(), None);
+        assert!(!guard.has_connection());
         assert!(!adapter.state.is_poisoned());
+        drop(old_state);
 
-        guard.last_desktop = Some(3);
+        guard.record_desktop_transition(3, 4);
         drop(guard);
-        let guard = adapter.lock_state();
+        let (guard, old_state) = adapter.lock_state();
+        assert!(old_state.is_none());
         assert_eq!(
-            guard.last_desktop,
+            guard.last_desktop(),
             Some(3),
             "subsequent locks must not reset recovered state"
         );
