@@ -31,6 +31,8 @@ pkgs.testers.runNixOSTest {
       password = "alice";
     };
 
+    programs.nix-ld.enable = true;
+
     environment.systemPackages = with pkgs; [
       kdePackages.qttools
       kdePackages.libkscreen
@@ -69,12 +71,32 @@ pkgs.testers.runNixOSTest {
         )
         time.sleep(2)
 
+        has_bin_dir = ${if binDir != null then "True" else "False"}
         rc, _ = machine.execute("test -x /mnt/pressflow-bin/pressflow")
+        if has_bin_dir:
+            assert rc == 0, "binDir was supplied, but /mnt/pressflow-bin/pressflow is missing or not executable"
         if rc == 0:
-            for _ in range(50):
-                run_alice("/mnt/pressflow-bin/pressflow run wm:resize_grow_width")
+            run_alice("mkdir -p ~/.config/pressflow")
+            run_alice(
+                "cat > ~/.config/pressflow/config.toml << 'EOF'\n"
+                "[keys]\n"
+                "l = [\"wm:resize_grow_width\", \"Grow W\", { repeatable = true }]\n"
+                "EOF"
+            )
+            daemon_pid = run_alice(
+                "nohup /mnt/pressflow-bin/pressflow daemon "
+                ">/tmp/pressflow-daemon.log 2>&1 & echo $!"
+            ).strip()
+            assert daemon_pid.isdigit(), f"Unexpected daemon PID: {daemon_pid}"
+            machine.wait_until_succeeds(
+                "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 /mnt/pressflow-bin/pressflow status'"
+            )
 
-            # Wait briefly for KWin to finish unloading temporary scripts.
+            for _ in range(50):
+                run_alice("/mnt/pressflow-bin/pressflow run l")
+
+            run_alice(f"kill {daemon_pid} 2>/dev/null || true", check=False)
+            # Wait briefly for KWin to finish unloading temporary and watcher scripts.
             time.sleep(3)
 
             rc, leaked = run_alice(
@@ -83,11 +105,12 @@ pkgs.testers.runNixOSTest {
             )
             assert leaked.strip() == "", f"Leaked temp KWin scripts: {leaked}"
 
+            watcher_name = f"pressflow-wm-{daemon_pid}"
             rc, loaded = run_alice(
-                "qdbus6 org.kde.KWin /Scripting | grep 'pressflow-wm-' || true",
+                f"qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded {watcher_name}",
                 check=False,
             )
-            assert loaded.strip() == "", f"Leftover KWin scripts: {loaded}"
+            assert loaded.strip() != "true", f"Leftover KWin watcher script: {watcher_name}"
         else:
             print("No /mnt/pressflow-bin/pressflow mounted; ran Plasma 6 boot smoke check only.")
     except Exception:

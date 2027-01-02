@@ -119,7 +119,8 @@ impl KWinState {
     }
 
     pub(super) fn record_desktop_transition(&self, prev: u32, after: u32) {
-        lock_tracker(&self.desktop_tracker).record_transition(prev, after);
+        let listener_active = self.desktop_listener.is_some();
+        lock_tracker(&self.desktop_tracker).record_transition(prev, after, listener_active);
     }
 
     #[cfg(test)]

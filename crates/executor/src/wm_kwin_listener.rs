@@ -38,9 +38,11 @@ impl DesktopTracker {
         }
     }
 
-    pub(super) fn record_transition(&mut self, prev: u32, after: u32) {
-        // Avoid overwriting a newer state already recorded by the background listener.
-        if prev != after && (self.current.is_none() || self.current == Some(prev)) {
+    pub(super) fn record_transition(&mut self, prev: u32, after: u32, listener_active: bool) {
+        // Avoid overwriting a newer state already recorded by an active background listener.
+        if prev != after
+            && (!listener_active || self.current.is_none() || self.current == Some(prev))
+        {
             self.last = Some(prev);
             self.current = Some(after);
         }
@@ -158,6 +160,29 @@ fn decode_desktop(body: &Body, context: &str) -> Result<u32, String> {
     u32::try_from(desktop).map_err(|err| format!("invalid {context} value {desktop}: {err}"))
 }
 
+fn resolve_desktop_id(conn: &Connection, id: &str) -> Result<u32, String> {
+    let reply = conn
+        .call_method(
+            Some("org.kde.KWin"),
+            "/VirtualDesktopManager",
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &("org.kde.KWin.VirtualDesktopManager", "desktops"),
+        )
+        .map_err(|err| format!("failed to query KWin desktops property: {err}"))?;
+    let body = reply.body();
+    let desktops_value: zbus::zvariant::OwnedValue = body
+        .deserialize()
+        .map_err(|err| format!("failed to decode KWin desktops variant: {err}"))?;
+    let desktops: Vec<(u32, String, String)> = desktops_value
+        .try_into()
+        .map_err(|err| format!("failed to decode KWin desktops list: {err}"))?;
+    desktops
+        .into_iter()
+        .find_map(|(pos, desktop_id, _)| (desktop_id == id).then_some(pos + 1))
+        .ok_or_else(|| format!("unknown KWin desktop id '{id}'"))
+}
+
 fn query_current_desktop(conn: &Connection) -> Result<u32, String> {
     let reply = conn
         .call_method(
@@ -200,8 +225,14 @@ fn run_listener_loop(
 
         let result = match (iface, member) {
             (Some("org.kde.KWin.VirtualDesktopManager"), Some("currentChanged")) => {
-                // Query before locking so D-Bus I/O does not block adapter calls.
-                Some(query_current_desktop(conn))
+                // Resolve the signal's desktop ID to preserve intermediate switches before locking.
+                let desktop_id: Result<String, _> = msg.body().deserialize();
+                Some(match desktop_id {
+                    Ok(id) => {
+                        resolve_desktop_id(conn, &id).or_else(|_| query_current_desktop(conn))
+                    }
+                    Err(_) => query_current_desktop(conn),
+                })
             }
             (Some("org.kde.KWin"), Some("currentDesktopChanged")) => {
                 Some(decode_desktop(&msg.body(), "currentDesktopChanged"))
@@ -237,5 +268,27 @@ mod tests {
         tracker.record_change(4);
         assert_eq!(tracker.current, Some(4));
         assert_eq!(tracker.last, Some(2));
+    }
+
+    #[test]
+    fn tracker_accepts_adapter_transition_without_live_listener() {
+        let mut tracker = DesktopTracker::default();
+        tracker.record_transition(1, 2, false);
+        assert_eq!(tracker.current, Some(2));
+        assert_eq!(tracker.last, Some(1));
+
+        // User manually switched to 3 without a live listener; adapter observes 3 -> 4.
+        tracker.record_transition(3, 4, false);
+        assert_eq!(tracker.current, Some(4));
+        assert_eq!(tracker.last, Some(3));
+    }
+
+    #[test]
+    fn tracker_ignores_stale_adapter_transition_with_live_listener() {
+        let mut tracker = DesktopTracker::default();
+        tracker.record_change(3);
+        tracker.record_transition(1, 2, true);
+        assert_eq!(tracker.current, Some(3));
+        assert_eq!(tracker.last, None);
     }
 }

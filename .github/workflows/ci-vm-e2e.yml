@@ -34,17 +34,19 @@ jobs:
       - name: Build pressflow binary for VM E2E
         run: |
           if [ -e /dev/kvm ]; then
-            cargo build --release -p ui --bin pressflow
+            cargo build --release -p pressflow --bin pressflow
           fi
       - name: Run NixOS KWin Plasma 6 VM test
         run: |
           if [ -e /dev/kvm ]; then
-            nix-build tests/e2e/kwin-vm/default.nix --argstr binDir "$PWD/target/release"
+            nix-build tests/e2e/kwin-vm/default.nix -A driver --argstr binDir "$PWD/target/release"
+            mkdir -p vm-output
+            ./result/bin/nixos-test-driver -o "$PWD/vm-output"
           fi
       - name: Upload VM E2E failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: kwin-plasma6-vm-failure
-          path: result/*.png
-          if-no-files-found: ignore
+          path: vm-output/*.png
+          if-no-files-found: warn
