@@ -18,11 +18,12 @@ struct KWinScriptGuard<'a> {
     temp_dir: Option<PathBuf>,
     plugin_name: String,
     loaded: bool,
+    unload_on_drop: bool,
 }
 
 impl Drop for KWinScriptGuard<'_> {
     fn drop(&mut self) {
-        if self.loaded {
+        if self.loaded && self.unload_on_drop {
             let _ = self.conn.call_method(
                 Some("org.kde.KWin"),
                 "/Scripting",
@@ -94,6 +95,24 @@ fn create_script_dir(id: u64, pid: u32) -> Result<(PathBuf, Option<PathBuf>), Ex
 }
 
 pub(super) fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), ExecutionError> {
+    run_kwin_script_inner(conn, script, true).map(|_| ())
+}
+
+/// Loads and runs a KWin script that keeps listening for signals after its initial
+/// run (for example a `workspace.windowActivated` observer). The caller owns the
+/// returned plugin name and must unload it via `unloadScript` when done.
+pub(super) fn load_persistent_kwin_script(
+    conn: &Connection,
+    script: &str,
+) -> Result<String, ExecutionError> {
+    run_kwin_script_inner(conn, script, false)
+}
+
+fn run_kwin_script_inner(
+    conn: &Connection,
+    script: &str,
+    unload_on_drop: bool,
+) -> Result<String, ExecutionError> {
     let id = SCRIPT_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
     let (base_dir, temp_dir) = create_script_dir(id, pid)?;
@@ -117,6 +136,7 @@ pub(super) fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), Exe
         temp_dir,
         plugin_name: plugin_name.clone(),
         loaded: false,
+        unload_on_drop: true,
     };
 
     file.write_all(script.as_bytes()).map_err(|err| {
@@ -157,5 +177,8 @@ pub(super) fn run_kwin_script(conn: &Connection, script: &str) -> Result<(), Exe
         &(),
     )
     .map_err(|err| ExecutionError::CommandFailed(format!("KWin Script.run failed: {err}")))?;
-    Ok(())
+    if !unload_on_drop {
+        guard.unload_on_drop = false;
+    }
+    Ok(plugin_name)
 }

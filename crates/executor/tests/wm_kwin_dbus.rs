@@ -18,8 +18,11 @@ struct MockState {
     unloaded_plugins: Vec<String>,
     invoked_shortcuts: Vec<String>,
     loaded_plugins: Vec<String>,
+    loaded_sources: Vec<String>,
+    watcher_plugins: Vec<String>,
     loaded_paths: Vec<PathBuf>,
     set_desktop_calls: Vec<i32>,
+    script_runs: usize,
     script_ran: bool,
     krohnkite_loaded: bool,
 }
@@ -67,6 +70,11 @@ impl MockScripting {
     #[zbus(name = "loadScript")]
     fn load_script(&self, path: &str, plugin_name: &str) -> i32 {
         let mut s = self.state.lock().unwrap();
+        let source = std::fs::read_to_string(path).unwrap_or_default();
+        if source.contains("windowActivated") {
+            s.watcher_plugins.push(plugin_name.to_string());
+        }
+        s.loaded_sources.push(source);
         s.loaded_paths.push(PathBuf::from(path));
         s.loaded_plugins.push(plugin_name.to_string());
         s.next_script_id
@@ -98,6 +106,7 @@ impl MockScript {
     fn run(&self) -> zbus::fdo::Result<()> {
         let mut s = self.state.lock().unwrap();
         s.script_ran = true;
+        s.script_runs += 1;
         if s.fail_run {
             return Err(zbus::fdo::Error::Failed("mock script run failed".into()));
         }
@@ -179,6 +188,14 @@ fn start_mock_services(state: Arc<Mutex<MockState>>) -> zbus::blocking::Connecti
         .expect("run inside dbus-run-session")
 }
 
+fn watcher_service(source: &str) -> String {
+    source
+        .split_once("const service = \"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(service, _)| service.to_string())
+        .expect("watcher script should contain its D-Bus service name")
+}
+
 fn assert_loaded_paths_cleaned(state: &Arc<Mutex<MockState>>, context: &str) {
     let paths = state.lock().unwrap().loaded_paths.clone();
     assert!(
@@ -221,6 +238,17 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
 
     let adapter = KWinAdapter::new();
 
+    adapter.prepare().unwrap();
+    adapter.prepare().unwrap();
+    {
+        let s = state.lock().unwrap();
+        assert_eq!(s.loaded_sources.len(), 1);
+        assert!(s.loaded_sources[0].contains("windowActivated.connect(report)"));
+        assert!(s.loaded_sources[0].contains("recordActiveWindow"));
+        assert_eq!(s.watcher_plugins.len(), 1);
+        assert_eq!(s.unloaded_plugins.len(), 0);
+    }
+
     // 1. None last_desktop is a no-op Ok(())
     adapter.execute(WmAction::SwitchLastDesktop).unwrap();
     adapter.execute(WmAction::MoveLastDesktop).unwrap();
@@ -261,12 +289,40 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
     adapter.execute(WmAction::SwitchLastDesktop).unwrap();
     assert_eq!(state.lock().unwrap().current_desktop, 2);
 
-    // 4. Script run success -> unloadScript called + temp file deleted
+    let service = watcher_service(&state.lock().unwrap().loaded_sources[0]);
+    let bridge_client = Builder::session()
+        .unwrap()
+        .build()
+        .expect("session D-Bus client should connect");
+    bridge_client
+        .call_method(
+            Some(service.as_str()),
+            "/org/pressflow/KWinBridge",
+            Some("org.pressflow.KWinBridge"),
+            "recordActiveWindow",
+            &("window-42",),
+        )
+        .expect("recordActiveWindow should succeed");
+
+    let (unloaded_before, runs_before, loaded_before) = {
+        let s = state.lock().unwrap();
+        (
+            s.unloaded_plugins.len(),
+            s.script_runs,
+            s.loaded_sources.len(),
+        )
+    };
     adapter.execute(WmAction::ResizeGrowWidth).unwrap();
     {
         let s = state.lock().unwrap();
         assert!(s.script_ran);
-        assert_eq!(s.unloaded_plugins.len(), 1);
+        assert_eq!(s.unloaded_plugins.len(), unloaded_before + 2);
+        assert_eq!(s.script_runs, runs_before + 2);
+        assert_eq!(s.loaded_sources.len(), loaded_before + 2);
+        let refocus = &s.loaded_sources[loaded_before];
+        assert!(refocus.contains("workspace.stackingOrder"));
+        assert!(refocus.contains("const savedId = \"window-42\";"));
+        assert!(s.loaded_sources[loaded_before + 1].contains("frameGeometry"));
     }
     assert_loaded_paths_cleaned(&state, "after script success");
 
@@ -278,29 +334,55 @@ fn kwin_mock_dbus_covers_i32_last_desktop_and_drop_guard() {
         .unwrap_err();
     assert!(matches!(err, ExecutionError::CommandFailed(_)));
 
-    // 5. loadScript returns -1 -> Err, NO unloadScript, temp file still deleted
+    let unloaded_before = state.lock().unwrap().unloaded_plugins.len();
     state.lock().unwrap().next_script_id = -1;
     let err = adapter.execute(WmAction::ResizeGrowWidth).unwrap_err();
     assert!(matches!(err, ExecutionError::CommandFailed(_)));
-    assert_eq!(
-        state.lock().unwrap().unloaded_plugins.len(),
-        1,
-        "unloadScript must not be called when loadScript returned -1"
-    );
+    {
+        let s = state.lock().unwrap();
+        let failed_plugin = s.loaded_plugins.last().unwrap();
+        assert!(!s.unloaded_plugins.contains(failed_plugin));
+        assert_eq!(s.unloaded_plugins.len(), unloaded_before + 1);
+    }
     assert_loaded_paths_cleaned(&state, "after loadScript -1");
 
-    // 6. run() fails -> Err, unloadScript STILL called, temp file still deleted
     {
         let mut s = state.lock().unwrap();
         s.next_script_id = 1;
-        s.fail_run = true;
+        s.fail_run = false;
     }
+    adapter.prepare().unwrap();
+    let (runs_before, loaded_before) = {
+        let s = state.lock().unwrap();
+        (s.script_runs, s.loaded_sources.len())
+    };
+    state.lock().unwrap().fail_run = true;
     let err = adapter.execute(WmAction::ResizeGrowWidth).unwrap_err();
     assert!(matches!(err, ExecutionError::CommandFailed(_)));
-    assert_eq!(
-        state.lock().unwrap().unloaded_plugins.len(),
-        2,
-        "unloadScript must be called when run() fails"
-    );
-    assert_loaded_paths_cleaned(&state, "after run() error");
+    {
+        let s = state.lock().unwrap();
+        assert_eq!(
+            s.script_runs,
+            runs_before + 1,
+            "action must not run after refocus failure"
+        );
+        assert_eq!(s.loaded_sources.len(), loaded_before + 1);
+        assert!(s.loaded_sources[loaded_before].contains("workspace.stackingOrder"));
+        let last_watcher = s.watcher_plugins.last().unwrap();
+        assert!(
+            s.unloaded_plugins.contains(last_watcher),
+            "refocus failure must reset the connection and unload the watcher"
+        );
+    }
+    assert_loaded_paths_cleaned(&state, "after refocus run() error");
+
+    state.lock().unwrap().fail_run = false;
+    adapter.prepare().unwrap();
+    drop(adapter);
+    {
+        let s = state.lock().unwrap();
+        let last_watcher = s.watcher_plugins.last().unwrap();
+        assert!(s.unloaded_plugins.contains(last_watcher));
+    }
+    assert_loaded_paths_cleaned(&state, "after adapter drop");
 }

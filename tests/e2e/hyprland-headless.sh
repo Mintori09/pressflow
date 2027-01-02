@@ -38,7 +38,7 @@ Hyprland -c "$HYPR_CFG" >"$E2E_TMPDIR/hyprland.log" 2>&1 &
 e2e_track_pid "$!"
 
 for _ in $(seq 1 50); do
-    if hyprctl instances >/dev/null 2>&1; then
+    if hyprctl instances -j 2>/dev/null | jq -e 'length > 0' >/dev/null 2>&1; then
         break
     fi
     sleep 0.1

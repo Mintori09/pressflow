@@ -4,10 +4,7 @@ use config::{
 };
 
 pub(crate) fn parse_key_path(keys: &str) -> Result<Vec<KeyBinding>, String> {
-    let parts: Vec<&str> = keys
-        .split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|s| !s.is_empty())
-        .collect();
+    let parts: Vec<&str> = keys.split_whitespace().collect();
     if parts.is_empty() {
         return Err("empty key path".into());
     }

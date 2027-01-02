@@ -57,3 +57,13 @@ audit:
 # Clean build artifacts
 clean:
     cargo clean
+
+# Build and run the daemon
+daemon:
+    just build
+    ./target/debug/pressflow daemon
+
+# Build and show the HUD
+show:
+    just build
+    ./target/debug/pressflow show

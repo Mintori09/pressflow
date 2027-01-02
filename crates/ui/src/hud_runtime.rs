@@ -3,7 +3,7 @@ use std::rc::Rc;
 use config::key_binding::{KeyBinding, KeyCode};
 use config::model::{AppearanceConfig, Config, LayoutMode};
 use pressflow_core::backend::{
-    BackendError, DisplayBackend, InputEvent, SurfaceGeometry, SurfacePlacement,
+    BackendError, DisplayBackend, InputEvent, SurfaceBlurRegion, SurfaceGeometry, SurfacePlacement,
 };
 use pressflow_core::presenter::{HudMode, HudViewModel};
 use slint::SharedString;
@@ -19,8 +19,8 @@ const DEFAULT_COMPACT_WIDTH: u32 = 290;
 const DEFAULT_MODAL_WIDTH: u32 = 340;
 const DEFAULT_WHICH_KEY_COL_WIDTH: u32 = 180;
 const DEFAULT_MIN_HEIGHT: u32 = 40;
-const DEFAULT_INDICATOR_WIDTH: u32 = 40;
-const DEFAULT_INDICATOR_HEIGHT: u32 = 30;
+const DEFAULT_INDICATOR_WIDTH: u32 = 56;
+const DEFAULT_INDICATOR_HEIGHT: u32 = 56;
 
 pub struct HudRuntime {
     window: Rc<MinimalSoftwareWindow>,
@@ -133,15 +133,46 @@ impl HudRuntime {
         }
 
         let scale = sanitize_scale(backend.scale_factor());
+        #[expect(
+            clippy::cast_precision_loss,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "surface logical dimensions fit in f32 and scaled result is clamped to >= 1.0"
+        )]
+        let to_phys = |w: u32, h: u32| {
+            (
+                ((w as f32) * scale).round().max(1.0) as u32,
+                ((h as f32) * scale).round().max(1.0) as u32,
+            )
+        };
         let prev_size = self.last_size;
         let next_size = self.ensure_surface_size(backend, model)?;
-        let phys_w = ((next_size.width as f32) * scale).round().max(1.0) as u32;
-        let phys_h = ((next_size.height as f32) * scale).round().max(1.0) as u32;
+        let (phys_w, phys_h) = to_phys(next_size.width, next_size.height);
         if next_size != prev_size || (scale - self.last_scale).abs() > f32::EPSILON {
             set_window_physical_size_and_scale(&self.window, phys_w, phys_h, scale);
             self.last_scale = scale;
         }
-        self.render_into_backend(backend, phys_w, phys_h)
+        self.render_into_backend(backend, phys_w, phys_h)?;
+        // Conditional Slint children (e.g. compact indicator keys/error) may expand card size
+        // only after the first layout pass; resize and re-render once so the surface never clips.
+        let post_size = self.measure_logical_size(model);
+        if post_size != next_size {
+            backend.show(post_size)?;
+            self.last_size = post_size;
+            let (post_phys_w, post_phys_h) = to_phys(post_size.width, post_size.height);
+            set_window_physical_size_and_scale(&self.window, post_phys_w, post_phys_h, scale);
+            self.render_into_backend(backend, post_phys_w, post_phys_h)?;
+        }
+        // Read card geometry after rendering so Slint has evaluated the current frame's layout.
+        let region = (!self.hud.get_is_frameless_indicator()).then(|| SurfaceBlurRegion {
+            x: round_logical_i32(self.hud.get_card_x()),
+            y: round_logical_i32(self.hud.get_card_y()),
+            width: round_logical_i32(self.hud.get_card_width().max(0.0)),
+            height: round_logical_i32(self.hud.get_card_height().max(0.0)),
+            radius: round_logical_i32(self.hud.get_card_radius().max(0.0)),
+        });
+        backend.set_blur_region(region);
+        Ok(())
     }
 
     pub fn apply_placement<B: DisplayBackend>(&self, backend: &mut B) {
@@ -315,6 +346,14 @@ fn copy_premul_to_buffer(
             }
         }
     }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "logical HUD coordinates are bounded to screen dimensions"
+)]
+fn round_logical_i32(value: f32) -> i32 {
+    value.round() as i32
 }
 
 #[cfg(test)]

@@ -108,8 +108,7 @@ impl OutputHandler for WaylandState {
 impl LayerShellHandler for WaylandState {
     fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _layer: &LayerSurface) {
         self.visible = false;
-        self.configured = false;
-        self.layer_surface = None;
+        self.clear_layer_surface();
         self.pending_events.push(InputEvent::SurfaceClosed);
     }
 

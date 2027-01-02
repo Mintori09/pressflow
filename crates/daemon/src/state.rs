@@ -1,7 +1,6 @@
 use std::{
     process::{Child, Command},
-    sync::{Arc, Mutex, mpsc},
-    thread,
+    sync::{Arc, mpsc},
     time::Duration,
 };
 
@@ -10,13 +9,16 @@ use config::{ConfigManager, model::ActionNode};
 use executor::{ExecutorConfig, PressflowExecutor};
 use ipc::dbus::DaemonEvent;
 use pressflow_core::{
-    DisplayBackend, HudViewModel, InputEvent, SessionState, StateEffect, StateEvent, StateMachine,
-    build_hud_view_model,
+    DisplayBackend, HudViewModel, InputEvent, KeyboardMode, SessionState, StateEffect, StateEvent,
+    StateMachine, build_hud_view_model,
 };
 use ui::hud_runtime::HudRuntime;
 use wayland::{WaylandBackend, WaylandState};
 
-use crate::action::{parse_key_path, resolve_action_path};
+use crate::{
+    action::{parse_key_path, resolve_action_path},
+    wm_worker::{LastActionSlot, WmDispatcher},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TimerCommand {
@@ -26,44 +28,21 @@ enum TimerCommand {
     CancelWatchdog,
 }
 
-const WM_QUEUE_CAPACITY: usize = 16;
-
-type LastActionSlot = Arc<Mutex<Option<(ActionNode, Option<String>)>>>;
-
-struct WmDispatchJob {
-    executor: PressflowExecutor,
-    action: ActionNode,
-    input: Option<String>,
-    last_action: LastActionSlot,
-    reply: Option<mpsc::SyncSender<Result<(), String>>>,
-}
-
-fn spawn_wm_worker() -> mpsc::SyncSender<WmDispatchJob> {
-    let (tx, rx) = mpsc::sync_channel::<WmDispatchJob>(WM_QUEUE_CAPACITY);
-    let _ = thread::Builder::new()
-        .name("pressflow-wm-worker".into())
-        .spawn(move || {
-            while let Ok(mut job) = rx.recv() {
-                let res = job
-                    .executor
-                    .execute_with_input(&job.action, job.input.as_deref())
-                    .map(|_| ())
-                    .map_err(|err| err.to_string());
-                match &res {
-                    Ok(()) => {
-                        *job.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some((job.action, job.input));
-                    }
-                    Err(err) => {
-                        eprintln!("[daemon] wm action execution failed: {err}");
-                    }
-                }
-                if let Some(reply) = job.reply {
-                    let _ = reply.send(res);
-                }
-            }
-        });
-    tx
+fn set_keyboard_mode_and_flush(
+    backend: &mut WaylandBackend,
+    mode: KeyboardMode,
+    action: &str,
+) -> Result<(), String> {
+    let set_result = backend.set_keyboard_mode(mode);
+    let flush_result = backend.connection().flush();
+    match (set_result, flush_result) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(err), Ok(())) => Err(format!("failed to {action}: {err}")),
+        (Ok(()), Err(err)) => Err(format!("failed to flush after {action}: {err}")),
+        (Err(set_err), Err(flush_err)) => Err(format!(
+            "failed to {action}: {set_err}; flush also failed: {flush_err}"
+        )),
+    }
 }
 
 pub struct DaemonState {
@@ -77,7 +56,8 @@ pub struct DaemonState {
     watchdog_timer: Option<RegistrationToken>,
     pending_timers: Vec<TimerCommand>,
     executor: PressflowExecutor,
-    wm_tx: mpsc::SyncSender<WmDispatchJob>,
+    wm: WmDispatcher,
+    wm_done_tx: Option<calloop::channel::Sender<()>>,
     last_action: LastActionSlot,
 }
 
@@ -104,8 +84,9 @@ impl DaemonState {
             watchdog_timer: None,
             pending_timers: Vec::new(),
             executor: PressflowExecutor::new(exec_config),
-            wm_tx: spawn_wm_worker(),
-            last_action: Arc::new(Mutex::new(None)),
+            wm: WmDispatcher::new(),
+            wm_done_tx: None,
+            last_action: LastActionSlot::new(),
         }
     }
 
@@ -113,12 +94,63 @@ impl DaemonState {
         config_manager: Arc<ConfigManager>,
         mut backend: WaylandBackend,
         hud: HudRuntime,
+        wm_done_tx: calloop::channel::Sender<()>,
     ) -> Self {
         hud.apply_placement(&mut backend);
         let mut state = Self::new(config_manager);
         state.backend = Some(backend);
         state.hud = Some(hud);
+        state.wm_done_tx = Some(wm_done_tx);
+        if let Err(err) = state.executor.prepare_wm() {
+            eprintln!("[daemon] warning: failed to initialize WM adapter: {err}");
+        }
         state
+    }
+
+    pub fn handle_wm_job_done(&mut self) {
+        match self.wm.complete_one() {
+            None => eprintln!("[daemon] ignoring stray WM job completion"),
+            Some(0) => self.restore_hud_keyboard_focus(),
+            Some(_) => {}
+        }
+    }
+
+    fn restore_hud_keyboard_focus(&mut self) {
+        if !self.state_machine.is_active() {
+            return;
+        }
+        let Some(backend) = self.backend.as_mut() else {
+            return;
+        };
+        if !backend.is_visible() {
+            return;
+        }
+        let result = if backend.keyboard_mode() == KeyboardMode::Exclusive {
+            let release = set_keyboard_mode_and_flush(
+                backend,
+                KeyboardMode::None,
+                "release keyboard mode before re-grab",
+            );
+            let grab = set_keyboard_mode_and_flush(
+                backend,
+                KeyboardMode::Exclusive,
+                "re-grab keyboard after wm action",
+            );
+            release.and(grab)
+        } else {
+            set_keyboard_mode_and_flush(
+                backend,
+                KeyboardMode::Exclusive,
+                "re-grab keyboard after wm action",
+            )
+        };
+        if let Err(err) = result {
+            eprintln!("[daemon] {err}");
+        }
+    }
+
+    pub(crate) fn shutdown_wm_worker(&mut self, timeout: Duration) {
+        self.wm.shutdown(timeout);
     }
 
     pub fn is_active(&self) -> bool {
@@ -211,8 +243,7 @@ impl DaemonState {
                         } else {
                             let res = self.run_action(&action, None);
                             if res.is_ok() {
-                                *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
-                                    Some((action, None));
+                                self.last_action.record(action, None);
                             }
                             if let Some(r_tx) = reply {
                                 let _ = r_tx.send(res);
@@ -229,11 +260,7 @@ impl DaemonState {
                 }
             },
             DaemonEvent::RepeatLast { reply } => {
-                let last = self
-                    .last_action
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .clone();
+                let last = self.last_action.get();
                 if let Some((action, input)) = last {
                     if action.options.ask {
                         if let Some(r_tx) = reply {
@@ -290,9 +317,10 @@ impl DaemonState {
                 StateEffect::HideHud => self.hide_hud(),
                 StateEffect::SetKeyboardMode(mode) => {
                     if let Some(backend) = self.backend.as_mut()
-                        && let Err(err) = backend.set_keyboard_mode(mode)
+                        && let Err(err) =
+                            set_keyboard_mode_and_flush(backend, mode, "set keyboard mode")
                     {
-                        eprintln!("[daemon] failed to set keyboard mode: {err}");
+                        eprintln!("[daemon] {err}");
                     }
                 }
                 StateEffect::ScheduleCheatsheetTimer(dur) => {
@@ -309,14 +337,14 @@ impl DaemonState {
                 StateEffect::CancelWatchdogTimer => {
                     self.pending_timers.push(TimerCommand::CancelWatchdog);
                 }
+                StateEffect::OpenPreferences => self.open_preferences_subprocess(),
                 StateEffect::ExecuteAction { action, input } => {
                     if action.command.trim_start().starts_with("wm:") {
                         self.dispatch_wm_job(action, input, None);
                     } else {
                         match self.executor.execute_with_input(&action, input.as_deref()) {
                             Ok(_) => {
-                                *self.last_action.lock().unwrap_or_else(|e| e.into_inner()) =
-                                    Some((action, input));
+                                self.last_action.record(action, input);
                             }
                             Err(err) => eprintln!("[daemon] action execution failed: {err}"),
                         }
@@ -327,28 +355,23 @@ impl DaemonState {
     }
 
     fn dispatch_wm_job(
-        &self,
+        &mut self,
         action: ActionNode,
         input: Option<String>,
         reply: Option<mpsc::SyncSender<Result<(), String>>>,
     ) {
-        let job = WmDispatchJob {
-            executor: self.executor.clone(),
+        // Completion tracking follows the runtime completion channel rather than
+        // whether a Wayland backend is attached; worker execution is serialized
+        // by the dispatcher queue, so fire-and-forget jobs are never dropped early.
+        let done_tx = self.wm_done_tx.clone();
+        self.wm.dispatch(
+            self.executor.clone(),
             action,
             input,
-            last_action: self.last_action.clone(),
+            self.last_action.clone(),
             reply,
-        };
-        if let Err(err) = self.wm_tx.try_send(job) {
-            let (msg, job) = match err {
-                mpsc::TrySendError::Full(job) => ("wm action queue is full; dropping request", job),
-                mpsc::TrySendError::Disconnected(job) => ("wm worker channel closed", job),
-            };
-            eprintln!("[daemon] {msg}");
-            if let Some(r_tx) = job.reply {
-                let _ = r_tx.send(Err(msg.into()));
-            }
-        }
+            done_tx,
+        );
     }
 
     fn run_action(
@@ -467,7 +490,10 @@ impl DaemonState {
             }
         };
 
-        match Command::new(exe).arg("settings").spawn() {
+        match Command::new(exe)
+            .args(["--config", self.config_manager.path(), "settings"])
+            .spawn()
+        {
             Ok(child) => self.settings_child = Some(child),
             Err(err) => eprintln!("[daemon] failed to spawn settings window: {err}"),
         }

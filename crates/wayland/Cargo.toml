@@ -12,3 +12,4 @@ config = { path = "../config" }
 pressflow-core = { package = "core", path = "../core" }
 smithay-client-toolkit = "0.21.1"
 thiserror.workspace = true
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }

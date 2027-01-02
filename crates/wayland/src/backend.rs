@@ -1,19 +1,22 @@
 use crate::backend_helpers::{
     BYTES_PER_PIXEL, INVISIBLE_SIZE, compute_buffer_layout, select_shm_format,
 };
+use crate::blur::BlurState;
 use crate::error::WaylandError;
 use crate::layer::map_placement;
 use crate::pixel::{clear_transparent, swizzle_rgba_to_bgra};
 use crate::scale::ScaleTracker;
 use pressflow_core::{
-    BackendError, BackendType, DisplayBackend, InputEvent, KeyboardMode, SurfaceGeometry,
-    SurfacePlacement,
+    BackendError, BackendType, DisplayBackend, InputEvent, KeyboardMode, SurfaceBlurRegion,
+    SurfaceGeometry, SurfacePlacement,
 };
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use smithay_client_toolkit::reexports::client::protocol::{wl_keyboard, wl_shm};
-use smithay_client_toolkit::reexports::client::{Connection, EventQueue, QueueHandle};
+use smithay_client_toolkit::reexports::client::{
+    Connection, EventQueue, QueueHandle, delegate_noop,
+};
 use smithay_client_toolkit::registry::RegistryState;
 use smithay_client_toolkit::seat::SeatState;
 use smithay_client_toolkit::seat::keyboard::Modifiers;
@@ -23,6 +26,8 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
+use wayland_protocols_plasma::blur::client::org_kde_kwin_blur::OrgKdeKwinBlur;
+use wayland_protocols_plasma::blur::client::org_kde_kwin_blur_manager::OrgKdeKwinBlurManager;
 
 pub struct WaylandState {
     pub(crate) registry_state: RegistryState,
@@ -33,6 +38,8 @@ pub struct WaylandState {
     pub(crate) seat_state: SeatState,
 
     qh: QueueHandle<Self>,
+    // Drop blur before layer_surface so release runs while wl_surface is alive.
+    blur: BlurState,
     pub(crate) layer_surface: Option<LayerSurface>,
     pool: Option<SlotPool>,
     shm_format: wl_shm::Format,
@@ -49,9 +56,18 @@ pub struct WaylandState {
     pub(crate) pending_events: Vec<InputEvent>,
 }
 
+delegate_noop!(WaylandState: ignore OrgKdeKwinBlurManager);
+delegate_noop!(WaylandState: ignore OrgKdeKwinBlur);
+
 impl WaylandState {
     pub fn drain_events(&mut self) -> Vec<InputEvent> {
         std::mem::take(&mut self.pending_events)
+    }
+
+    pub(crate) fn clear_layer_surface(&mut self) {
+        self.blur.release();
+        self.layer_surface = None;
+        self.configured = false;
     }
 
     fn ensure_layer_surface(&mut self) -> Result<&LayerSurface, BackendError> {
@@ -165,6 +181,7 @@ impl WaylandState {
     }
 
     pub(crate) fn show_invisible_standby(&mut self) -> Result<(), BackendError> {
+        self.blur.release();
         self.geometry = SurfaceGeometry {
             width: INVISIBLE_SIZE,
             height: INVISIBLE_SIZE,
@@ -217,6 +234,7 @@ impl WaylandBackend {
         let output_state = OutputState::new(&globals, &qh);
         let registry_state = RegistryState::new(&globals);
 
+        let blur = BlurState::new(&globals, &qh);
         let state = WaylandState {
             registry_state,
             output_state,
@@ -225,6 +243,7 @@ impl WaylandBackend {
             shm,
             seat_state,
             qh,
+            blur,
             layer_surface: None,
             pool: None,
             shm_format: wl_shm::Format::Abgr8888,
@@ -281,6 +300,11 @@ impl WaylandBackend {
     pub fn shm_format(&self) -> wl_shm::Format {
         self.state.shm_format
     }
+
+    #[must_use]
+    pub fn keyboard_mode(&self) -> KeyboardMode {
+        self.state.keyboard_mode
+    }
 }
 
 impl AsMut<WaylandState> for WaylandBackend {
@@ -318,8 +342,7 @@ impl DisplayBackend for WaylandBackend {
         if self.state.keyboard_mode == KeyboardMode::Exclusive {
             self.state.show_invisible_standby()?;
         } else {
-            self.state.layer_surface = None;
-            self.state.configured = false;
+            self.state.clear_layer_surface();
         }
         Ok(())
     }
@@ -345,11 +368,19 @@ impl DisplayBackend for WaylandBackend {
         }
     }
 
+    fn set_blur_region(&mut self, region: Option<SurfaceBlurRegion>) {
+        self.state.blur.apply(
+            self.state.layer_surface.as_ref(),
+            &self.state.compositor_state,
+            &self.state.qh,
+            region,
+        );
+    }
+
     fn set_keyboard_mode(&mut self, mode: KeyboardMode) -> Result<(), BackendError> {
         self.state.keyboard_mode = mode;
         if mode == KeyboardMode::None && !self.state.visible {
-            self.state.layer_surface = None;
-            self.state.configured = false;
+            self.state.clear_layer_surface();
         } else if let Some(layer) = &self.state.layer_surface {
             layer.set_keyboard_interactivity(map_keyboard_mode(mode));
             layer.commit();

@@ -111,3 +111,37 @@ fn layout_geometry_matches_hud_modes() {
     assert!(indicator_w > 0.0);
     assert!(indicator_w < classic_w);
 }
+
+#[test]
+fn which_key_height_grows_for_multiple_rows() {
+    init_testing();
+    let win = HudWindow::new().unwrap();
+    win.show().unwrap();
+    win.set_layout(SharedString::from("which-key"));
+    win.set_columns(4);
+
+    let make_items = |n: usize| {
+        let items: Vec<ui::HudChordItem> = (0..n)
+            .map(|i| ui::HudChordItem {
+                key: SharedString::from(format!("{i}")),
+                label: SharedString::from(format!("Action {i}")),
+                desc: SharedString::default(),
+                is_group: false,
+                active: false,
+                icon: slint::Image::default(),
+            })
+            .collect();
+        slint::ModelRc::new(slint::VecModel::from(items))
+    };
+
+    win.set_items(make_items(4));
+    let one_row_h = win.get_card_height();
+
+    win.set_items(make_items(9));
+    let three_rows_h = win.get_card_height();
+
+    assert!(
+        three_rows_h > one_row_h + 40.0,
+        "expected 3 rows ({three_rows_h}) to be significantly taller than 1 row ({one_row_h})"
+    );
+}

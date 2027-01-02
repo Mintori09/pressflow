@@ -17,6 +17,27 @@ export component HudWhichKeyPanel inherits VerticalLayout {
     in property <int> columns: 4;
     in property <bool> any-icons: false;
 
+    property <int> grid-cols: Math.max(1, root.columns);
+    property <int> grid-rows: root.items.length > 0
+        ? Math.floor((root.items.length + root.grid-cols - 1) / root.grid-cols)
+        : 0;
+    property <length> col-gap: ThemeTokens.space-md;
+    property <length> row-gap: ThemeTokens.space-2xs;
+    property <length> grid-height:
+        root.grid-rows * ThemeTokens.hud-item-height
+        + Math.max(0, root.grid-rows - 1) * root.row-gap;
+    // Matches breadcrumb bar + divider + top/bottom padding + 2x inter-element spacing.
+    property <length> header-height:
+        ThemeTokens.control-height-sm
+        + ThemeTokens.divider-width
+        + ThemeTokens.space-sm * 2
+        + ThemeTokens.space-xs * 2;
+    preferred-height: root.header-height + (
+        (!root.is-loading && root.items.length > 0)
+            ? root.grid-height
+            : ThemeTokens.hud-item-height
+    );
+
     padding-top: ThemeTokens.space-sm;
     padding-bottom: ThemeTokens.space-sm;
     padding-left: ThemeTokens.space-md;
@@ -85,20 +106,18 @@ export component HudWhichKeyPanel inherits VerticalLayout {
 
     // Multi-column Which-Key Grid
     if !root.is-loading && root.items.length > 0 : Rectangle {
-        property <int> cols: Math.max(1, root.columns);
-        property <int> rows: Math.ceil(root.items.length * 1.0 / cols);
-        property <length> col-gap: ThemeTokens.space-md;
-        property <length> row-gap: ThemeTokens.space-2xs;
-        property <length> cell-width: Math.max(0px, (self.width - (cols - 1) * col-gap) / cols);
+        property <int> cols: root.grid-cols;
+        property <length> cell-width:
+            Math.max(0px, (self.width - (cols - 1) * root.col-gap) / cols);
         horizontal-stretch: 1;
-        min-width: cols * 120px + Math.max(0, cols - 1) * col-gap;
-        preferred-height: rows * ThemeTokens.hud-item-height + Math.max(0, rows - 1) * row-gap;
+        min-width: cols * 120px + Math.max(0, cols - 1) * root.col-gap;
+        height: root.grid-height;
 
         for item[idx] in root.items : Rectangle {
             property <int> r: Math.floor(idx / cols);
             property <int> c: Math.mod(idx, cols);
-            x: c * (cell-width + col-gap);
-            y: r * (ThemeTokens.hud-item-height + row-gap);
+            x: c * (cell-width + root.col-gap);
+            y: r * (ThemeTokens.hud-item-height + root.row-gap);
             width: cell-width;
             height: ThemeTokens.hud-item-height;
             border-radius: ThemeTokens.radius-sm;

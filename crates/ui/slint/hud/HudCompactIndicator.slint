@@ -9,7 +9,8 @@ export component HudCompactIndicator inherits HorizontalLayout {
     in property <bool> is-repeat-mode: false;
     in property <string> repeat-hint: "";
 
-    property <bool> has-details: root.compact-keys != "" || root.error-message != "" || root.is-repeat-mode;
+    out property <bool> has-details:
+        root.compact-keys != "" || root.error-message != "" || root.is-repeat-mode;
 
     padding-left: root.has-details ? ThemeTokens.space-md : 0px;
     padding-right: root.has-details ? ThemeTokens.space-md : 0px;
@@ -17,20 +18,21 @@ export component HudCompactIndicator inherits HorizontalLayout {
     alignment: center;
 
     icon_badge := Rectangle {
-        width: ThemeTokens.icon-size-md;
-        height: ThemeTokens.icon-size-md;
+        width: root.has-details ? 24px : 52px;
+        height: root.has-details ? 24px : 52px;
         border-radius: ThemeTokens.corner-radius-small;
-        background: ThemeTokens.icon-backdrop;
+        background: transparent;
         y: (parent.height - self.height) / 2;
         clip: true;
 
         Image {
-            width: ThemeTokens.icon-size-sm;
-            height: ThemeTokens.icon-size-sm;
+            width: root.has-details ? 20px : 48px;
+            height: root.has-details ? 20px : 48px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             source: Icons.pressflow;
             image-fit: contain;
+            opacity: root.has-details ? 1.0 : 0.92;
         }
     }
 
@@ -62,6 +64,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
         font-size: ThemeTokens.font-sm;
         font-weight: ThemeTokens.font-weight-semibold;
         vertical-alignment: center;
+        horizontal-stretch: 1;
         min-width: 0px;
         max-width: 240px;
         overflow: elide;
@@ -73,6 +76,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
         font-size: ThemeTokens.font-sm;
         font-weight: ThemeTokens.font-weight-semibold;
         vertical-alignment: center;
+        horizontal-stretch: 1;
         min-width: 0px;
         max-width: 240px;
         overflow: elide;
@@ -84,6 +88,7 @@ export component HudCompactIndicator inherits HorizontalLayout {
         font-size: ThemeTokens.font-sm;
         font-weight: ThemeTokens.font-weight-semibold;
         vertical-alignment: center;
+        horizontal-stretch: 1;
         min-width: 0px;
         max-width: 240px;
         overflow: elide;

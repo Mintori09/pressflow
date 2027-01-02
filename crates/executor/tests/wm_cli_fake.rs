@@ -105,7 +105,10 @@ fn sway_fake_cli_handles_single_compound_arg_and_error_exit() {
     );
     with_fake_path(&dir, || {
         adapter.execute(WmAction::SwitchToDesktop(2)).unwrap();
-        assert_eq!(read_args(&log), ["workspace", "number", "2"]);
+        assert_eq!(
+            read_args(&log),
+            ["workspace", "--no-auto-back-and-forth", "number", "2"]
+        );
 
         adapter.execute(WmAction::SwitchLastDesktop).unwrap();
         assert_eq!(read_args(&log), ["workspace", "back_and_forth"]);
@@ -113,7 +116,7 @@ fn sway_fake_cli_handles_single_compound_arg_and_error_exit() {
         adapter.execute(WmAction::MoveToDesktop(2)).unwrap();
         assert_eq!(
             read_args(&log),
-            ["move container to workspace number 2; workspace number 2"]
+            ["move container to workspace number 2; workspace --no-auto-back-and-forth number 2"]
         );
     });
 

@@ -54,6 +54,7 @@ pub enum StateEffect {
     ScheduleWatchdogTimer(Duration),
     CancelWatchdogTimer,
     SetKeyboardMode(KeyboardMode),
+    OpenPreferences,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
