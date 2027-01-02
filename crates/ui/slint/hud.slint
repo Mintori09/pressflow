@@ -11,12 +11,21 @@ export { HudChordItem }
 
 component HudCard inherits Rectangle {
     in property <bool> has-error: false;
+    in property <bool> show-frame: true;
     in property <color> default-border: ThemeTokens.border-subtle;
 
     border-radius: ThemeTokens.corner-radius;
-    border-width: root.has-error ? max(2px, ThemeTokens.hud-border-width) : ThemeTokens.hud-border-width;
+    border-width: root.show-frame
+        ? (
+            root.has-error
+                ? max(2px, ThemeTokens.hud-border-width)
+                : ThemeTokens.hud-border-width
+        )
+        : 0px;
     border-color: root.has-error ? ThemeTokens.danger : root.default-border;
-    background: ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity);
+    background: root.show-frame
+        ? ThemeTokens.bg-primary.with-alpha(ThemeTokens.background-opacity)
+        : transparent;
 }
 
 export component HudWindow inherits Window {
@@ -63,7 +72,15 @@ export component HudWindow inherits Window {
     out property <length> card-y: root.is-confirm-mode ? confirm_card.absolute-position.y : (root.is-input-mode ? input_card.absolute-position.y : (root.compact-indicator ? indicator_card.absolute-position.y : (root.layout == "which-key" ? which_key_card.absolute-position.y : classic_card.absolute-position.y)));
     out property <length> card-width: root.is-confirm-mode ? confirm_card.width : (root.is-input-mode ? input_card.width : (root.compact-indicator ? indicator_card.width : (root.layout == "which-key" ? which_key_card.width : classic_card.width)));
     out property <length> card-height: root.is-confirm-mode ? confirm_card.height : (root.is-input-mode ? input_card.height : (root.compact-indicator ? indicator_card.height : (root.layout == "which-key" ? which_key_card.height : classic_card.height)));
-    out property <length> card-radius: ThemeTokens.corner-radius;
+    out property <length> card-radius: (
+        root.compact-indicator && !root.is-input-mode && !root.is-confirm-mode
+    ) ? indicator_card.border-radius : ThemeTokens.corner-radius;
+    out property <bool> is-frameless-indicator: (
+        root.compact-indicator
+        && !root.is-input-mode
+        && !root.is-confirm-mode
+        && !indicator_content.has-details
+    );
 
     property <bool> has-error: root.error-message != "";
 
@@ -125,14 +142,22 @@ export component HudWindow inherits Window {
         HorizontalLayout {
             alignment: center;
             indicator_card := HudCard {
-                width: (root.compact-keys != "" || root.error-message != "" || root.is-repeat-mode) ? Math.min(420px, Math.max(120px, indicator_content.preferred-width + ThemeTokens.space-xl)) : 40px;
-                height: 30px;
+                property <bool> has-details: indicator_content.has-details;
+                width: self.has-details
+                    ? min(
+                        420px,
+                        max(128px, indicator_content.preferred-width + ThemeTokens.space-xl)
+                    )
+                    : 56px;
+                height: self.has-details ? 36px : 56px;
+                clip: true;
+                show-frame: self.has-details;
                 has-error: root.has-error;
-                default-border: ThemeTokens.accent;
+                default-border: ThemeTokens.border-strong;
 
                 indicator_content := HudCompactIndicator {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    height: parent.height;
                     compact-keys: root.compact-keys;
                     compact-label: root.compact-label;
                     error-message: root.error-message;
@@ -158,8 +183,9 @@ export component HudWindow inherits Window {
         alignment: end;
         which_key_card := HudCard {
             has-error: root.has-error;
+            min-height: which_key_panel.preferred-height;
 
-            HudWhichKeyPanel {
+            which_key_panel := HudWhichKeyPanel {
                 breadcrumb: root.breadcrumb;
                 is-sticky: root.is-sticky;
                 is-repeat-mode: root.is-repeat-mode;

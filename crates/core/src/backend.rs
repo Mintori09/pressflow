@@ -22,6 +22,17 @@ pub struct SurfacePlacement {
     pub margin: u32,
 }
 
+/// Rounded-rectangle blur region in surface-logical coordinates.
+/// Backends without compositor blur-region support ignore this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfaceBlurRegion {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub radius: i32,
+}
+
 impl Default for SurfacePlacement {
     fn default() -> Self {
         Self {
@@ -75,6 +86,11 @@ pub trait DisplayBackend {
         F: FnOnce(&mut [u8], usize) -> Result<(), BackendError>;
 
     fn set_placement(&mut self, _placement: SurfacePlacement) {}
+
+    /// Sets an optional rounded-rectangle blur region in surface-logical coordinates.
+    ///
+    /// The default implementation is a no-op for backends without blur support.
+    fn set_blur_region(&mut self, _region: Option<SurfaceBlurRegion>) {}
 
     fn set_keyboard_mode(&mut self, _mode: KeyboardMode) -> Result<(), BackendError> {
         Ok(())

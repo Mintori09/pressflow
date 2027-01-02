@@ -10,6 +10,14 @@ pub(crate) use lookup::{
     resolve_chord_map, resolve_group_label, watchdog_duration,
 };
 
+fn is_open_preferences_shortcut(binding: &KeyBinding) -> bool {
+    binding.code == KeyCode::Char(',')
+        && binding.modifiers.ctrl
+        && !binding.modifiers.alt
+        && !binding.modifiers.super_key
+        && !binding.modifiers.shift
+}
+
 impl StateMachine {
     pub(crate) fn on_input_event(
         &mut self,
@@ -42,6 +50,17 @@ impl StateMachine {
             )
         {
             return Vec::new();
+        }
+        let has_explicit_binding = match &self.state {
+            SessionState::Active { path, .. } => {
+                resolve_chord_map(&config.keys, path).is_some_and(|map| map.contains_key(&binding))
+            }
+            _ => false,
+        };
+        if is_open_preferences_shortcut(&binding) && !has_explicit_binding {
+            let mut effects = self.close();
+            effects.push(StateEffect::OpenPreferences);
+            return effects;
         }
 
         match self.state.clone() {

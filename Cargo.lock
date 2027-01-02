@@ -5348,6 +5348,7 @@ dependencies = [
  "core",
  "smithay-client-toolkit 0.21.1",
  "thiserror 2.0.21",
+ "wayland-protocols-plasma",
 ]
 
 [[package]]

@@ -1,5 +1,6 @@
 pub mod backend;
 pub mod backend_helpers;
+pub mod blur;
 pub mod error;
 mod handlers;
 pub mod keyboard;
