@@ -48,6 +48,13 @@ fn main() -> ExitCode {
         Some(Commands::Hide) => dispatch_ipc(IpcCommand::Hide),
         Some(Commands::Status) => dispatch_ipc(IpcCommand::Status),
         Some(Commands::Reload) => dispatch_ipc(IpcCommand::Reload),
+        Some(Commands::Run { keys }) => dispatch_ipc(IpcCommand::RunPath {
+            keys: keys.join(" "),
+        }),
+        Some(Commands::Open { toggle, keys }) => dispatch_ipc(IpcCommand::OpenPath {
+            keys: keys.join(" "),
+            toggle,
+        }),
         Some(Commands::Check { path }) => {
             let target = path.or(cli.config).unwrap_or_else(default_config_path);
             if Config::validate(target).is_err() {
@@ -74,7 +81,7 @@ fn main() -> ExitCode {
             pressflow::doctor::run_doctor(target)
         }
         Some(Commands::Settings) => {
-            if let Err(err) = settings::open_settings() {
+            if let Err(err) = settings::open_settings(cli.config) {
                 eprintln!("Failed to open settings window: {err}");
                 ExitCode::from(1)
             } else {

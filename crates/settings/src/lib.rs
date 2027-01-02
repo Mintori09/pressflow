@@ -6,6 +6,7 @@ mod toml_io;
 mod tree_callbacks;
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -19,8 +20,11 @@ use slint::ComponentHandle;
 use slint::winit_030::{WinitWindowAccessor, winit::window::ResizeDirection};
 use state::SettingsState;
 
-pub fn open_settings() -> Result<(), slint::PlatformError> {
-    let path_str = default_config_path().to_string_lossy().into_owned();
+pub fn open_settings(config_path: Option<PathBuf>) -> Result<(), slint::PlatformError> {
+    let path_str = config_path
+        .unwrap_or_else(default_config_path)
+        .to_string_lossy()
+        .into_owned();
     let manager = Arc::new(ConfigManager::new_or_fallback(&path_str));
     let config = (*manager.get()).clone();
     let health = manager.health();
