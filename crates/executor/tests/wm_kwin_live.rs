@@ -316,7 +316,12 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
     // 4. Desktop switching & moving (ensure >= 2 desktops)
     ensure_two_desktops(&probe_conn, after_up.desktop_count);
     let d_state = probe(&probe_conn);
-    if d_state.desktop_count >= 2 {
+    assert!(
+        d_state.desktop_count >= 2,
+        "expected at least 2 desktops for desktop tests, got {}",
+        d_state.desktop_count
+    );
+    {
         adapter
             .execute(WmAction::SwitchToDesktop(2))
             .expect("SwitchToDesktop(2)");
@@ -406,7 +411,8 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
             .filter_map(Result::ok)
             .filter(|entry| {
                 let name = entry.file_name();
-                name != "pressflow.sock" && name != "pressflow.lock"
+                let name = name.to_string_lossy();
+                name.starts_with("kwin-") && name.ends_with(".js")
             })
             .collect();
         assert!(

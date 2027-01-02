@@ -130,9 +130,14 @@ impl BlurState {
     }
 
     fn clear_and_commit(&mut self, layer: Option<&LayerSurface>) {
+        if let (Some(manager), Some(layer)) = (self.manager.as_ref(), layer) {
+            manager.unset(layer.wl_surface());
+        }
         let released = self.release();
         // KWin applies blur removal on the next surface commit.
-        if released && let Some(layer) = layer {
+        if (released || self.manager.is_some())
+            && let Some(layer) = layer
+        {
             layer.commit();
         }
     }
@@ -181,11 +186,13 @@ impl BlurState {
         for strip in strips {
             region_obj.add(strip.x, strip.y, strip.width, strip.height);
         }
-        let active = self
-            .blur
-            .get_or_insert_with(|| manager.create(layer.wl_surface(), qh, ()));
+        if let Some(prev) = self.blur.take() {
+            prev.release();
+        }
+        let active = manager.create(layer.wl_surface(), qh, ());
         active.set_region(Some(region_obj.wl_region()));
         active.commit();
+        self.blur = Some(active);
         // KWin applies newly attached/updated blur state on the next surface commit.
         layer.commit();
         self.last_region = Some(region);

@@ -13,10 +13,12 @@ use executor::PressflowExecutor;
 
 const WM_QUEUE_CAPACITY: usize = 16;
 
+type LastActionEntry = (u64, ActionNode, Option<String>);
+
 #[derive(Clone, Default)]
 pub(crate) struct LastActionSlot {
     next_seq: Arc<AtomicU64>,
-    inner: Arc<Mutex<Option<(u64, ActionNode, Option<String>)>>>,
+    inner: Arc<Mutex<Option<LastActionEntry>>>,
 }
 
 impl LastActionSlot {
