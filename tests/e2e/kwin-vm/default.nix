@@ -91,6 +91,13 @@ pkgs.testers.runNixOSTest {
                 "l = [\"wm:resize_grow_width\", \"Grow W\", { repeatable = true }]\n"
                 "EOF"
             )
+            monitor_pid = run_alice(
+                "nohup dbus-monitor --session "
+                "\"interface='org.kde.kwin.Scripting',member='loadScript'\" "
+                ">/tmp/kwin-scripts.log 2>&1 & echo $!"
+            ).strip()
+            time.sleep(1)
+
             daemon_pid = run_alice(
                 "nohup /mnt/pressflow-bin/pressflow daemon "
                 ">/tmp/pressflow-daemon.log 2>&1 & echo $!"
@@ -107,6 +114,7 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds(
                 f"! kill -0 {daemon_pid} 2>/dev/null"
             )
+            run_alice(f"kill {monitor_pid} 2>/dev/null || true", check=False)
             # Wait briefly for KWin to finish unloading temporary and watcher scripts.
             time.sleep(3)
 
@@ -116,12 +124,20 @@ pkgs.testers.runNixOSTest {
             )
             assert leaked.strip() == "", f"Leaked temp KWin scripts: {leaked}"
 
-            watcher_name = f"pressflow-wm-{daemon_pid}"
-            rc, loaded = run_alice(
-                f"qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded {watcher_name}",
+            rc, plugin_out = run_alice(
+                f"grep -oE 'pressflow-wm-{daemon_pid}-[0-9]+' /tmp/kwin-scripts.log | sort -u || true",
                 check=False,
             )
-            assert loaded.strip() != "true", f"Leftover KWin watcher script: {watcher_name}"
+            plugin_names = [name.strip() for name in plugin_out.splitlines() if name.strip()]
+            assert plugin_names, f"No pressflow-wm-{daemon_pid}-* plugin names recorded in /tmp/kwin-scripts.log"
+            for name in plugin_names:
+                rc, loaded = run_alice(
+                    f"qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded {name}",
+                    check=False,
+                )
+                assert rc == 0 and loaded.strip() == "false", (
+                    f"KWin script cleanup check failed for {name}: rc={rc}, output={loaded!r}"
+                )
         else:
             print("No /mnt/pressflow-bin/pressflow mounted; ran Plasma 6 boot smoke check only.")
     except Exception:
