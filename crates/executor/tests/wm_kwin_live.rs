@@ -323,6 +323,11 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
     );
     {
         adapter
+            .execute(WmAction::SwitchToDesktop(1))
+            .expect("SwitchToDesktop(1) baseline");
+        assert_eq!(probe(&probe_conn).desktop, 1);
+
+        adapter
             .execute(WmAction::SwitchToDesktop(2))
             .expect("SwitchToDesktop(2)");
         assert_eq!(probe(&probe_conn).desktop, 2);
