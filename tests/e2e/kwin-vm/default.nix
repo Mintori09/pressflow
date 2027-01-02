@@ -31,7 +31,15 @@ pkgs.testers.runNixOSTest {
       password = "alice";
     };
 
-    programs.nix-ld.enable = true;
+    programs.nix-ld = {
+      enable = true;
+      libraries = with pkgs; [
+        libxkbcommon
+        wayland
+        fontconfig
+        freetype
+      ];
+    };
 
     environment.systemPackages = with pkgs; [
       kdePackages.qttools
@@ -45,7 +53,7 @@ pkgs.testers.runNixOSTest {
     import time
 
     def run_alice(cmd, check=True):
-        full = f"su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 {cmd}'"
+        full = f"su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE {cmd}'"
         if check:
             return machine.succeed(full)
         return machine.execute(full)

@@ -34,6 +34,7 @@ jobs:
       - name: Build pressflow binary for VM E2E
         run: |
           if [ -e /dev/kvm ]; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev pkg-config
             cargo build --release -p pressflow --bin pressflow
           fi
       - name: Run NixOS KWin Plasma 6 VM test

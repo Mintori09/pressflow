@@ -61,10 +61,15 @@ impl DesktopTracker {
 pub(super) struct DesktopListener {
     listener_conn: Option<Connection>,
     shutdown: Arc<AtomicBool>,
+    alive: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl DesktopListener {
+    pub(super) fn is_alive(&self) -> bool {
+        self.alive.load(Ordering::Acquire)
+    }
+
     pub(super) fn spawn(tracker: Arc<Mutex<DesktopTracker>>) -> Result<Self, String> {
         let builder = zbus::blocking::connection::Builder::session()
             .map_err(|err| format!("failed to init desktop listener builder: {err}"))?
@@ -87,12 +92,15 @@ impl DesktopListener {
 
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
+        let alive = Arc::new(AtomicBool::new(true));
+        let thread_alive = Arc::clone(&alive);
         let thread_conn = conn.clone();
 
         let handle = match thread::Builder::new()
             .name("pressflow-kwin-desktop-listener".into())
             .spawn(move || {
                 run_listener_loop(iter, &thread_conn, &thread_shutdown, &tracker);
+                thread_alive.store(false, Ordering::Release);
             }) {
             Ok(handle) => handle,
             Err(err) => {
@@ -104,6 +112,7 @@ impl DesktopListener {
         Ok(Self {
             listener_conn: Some(conn),
             shutdown,
+            alive,
             handle: Some(handle),
         })
     }

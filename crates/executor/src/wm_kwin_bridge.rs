@@ -119,7 +119,10 @@ impl KWinState {
     }
 
     pub(super) fn record_desktop_transition(&self, prev: u32, after: u32) {
-        let listener_active = self.desktop_listener.is_some();
+        let listener_active = self
+            .desktop_listener
+            .as_ref()
+            .is_some_and(DesktopListener::is_alive);
         lock_tracker(&self.desktop_tracker).record_transition(prev, after, listener_active);
     }
 
