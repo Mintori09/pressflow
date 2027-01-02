@@ -103,7 +103,10 @@ pkgs.testers.runNixOSTest {
             for _ in range(50):
                 run_alice("/mnt/pressflow-bin/pressflow run l")
 
-            run_alice(f"kill {daemon_pid} 2>/dev/null || true", check=False)
+            run_alice("/mnt/pressflow-bin/pressflow quit", check=False)
+            machine.wait_until_succeeds(
+                f"! kill -0 {daemon_pid} 2>/dev/null"
+            )
             # Wait briefly for KWin to finish unloading temporary and watcher scripts.
             time.sleep(3)
 
