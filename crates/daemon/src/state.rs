@@ -241,9 +241,10 @@ impl DaemonState {
                         } else if action.command.trim_start().starts_with("wm:") {
                             self.dispatch_wm_job(action, None, reply);
                         } else {
+                            let seq = self.last_action.next_seq();
                             let res = self.run_action(&action, None);
                             if res.is_ok() {
-                                self.last_action.record(action, None);
+                                self.last_action.record_if_newer(seq, action, None);
                             }
                             if let Some(r_tx) = reply {
                                 let _ = r_tx.send(res);
@@ -272,7 +273,11 @@ impl DaemonState {
                     } else if action.command.trim_start().starts_with("wm:") {
                         self.dispatch_wm_job(action, input, reply);
                     } else {
+                        let seq = self.last_action.next_seq();
                         let res = self.run_action(&action, input.as_deref());
+                        if res.is_ok() {
+                            self.last_action.record_if_newer(seq, action, input);
+                        }
                         if let Some(r_tx) = reply {
                             let _ = r_tx.send(res);
                         }

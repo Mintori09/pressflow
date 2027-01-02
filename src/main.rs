@@ -48,6 +48,7 @@ fn main() -> ExitCode {
         Some(Commands::Hide) => dispatch_ipc(IpcCommand::Hide),
         Some(Commands::Status) => dispatch_ipc(IpcCommand::Status),
         Some(Commands::Reload) => dispatch_ipc(IpcCommand::Reload),
+        Some(Commands::Quit) => dispatch_ipc(IpcCommand::Quit),
         Some(Commands::Run { keys }) => dispatch_ipc(IpcCommand::RunPath {
             keys: keys.join(" "),
         }),

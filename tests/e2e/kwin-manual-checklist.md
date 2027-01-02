@@ -20,8 +20,13 @@ g = ["wm:switch_to_desktop:{input:Desktop}", "Go Desktop"]
 - [ ] **Ping-pong & Silent:** Press `2` → `b` → `b` (toggles 1 ↔ 2), return to desktop 1, then press `s` (window moves to desktop 2 while screen stays on desktop 1).
 - [ ] **Input placeholder:** Press `g` → type `2` (switches to desktop 2); type `abc` or `0` (clear error, daemon stays alive).
 - [ ] **Cleanup after repeat spam:**
+  Before starting the daemon, record loaded script names:
+  ```bash
+  dbus-monitor "interface='org.kde.kwin.Scripting',member='loadScript'"
+  ```
+  After stopping the daemon, check the runtime dir and verify every recorded `pressflow-wm-*` plugin is unloaded:
   ```bash
   ls -la "$XDG_RUNTIME_DIR/pressflow/"
-  qdbus6 org.kde.KWin /Scripting
+  qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded <name>
   ```
-  No leftover `kwin-*.js` action scripts remain (`pressflow.sock` and `pressflow.lock` are expected while the daemon is running; only the persistent `pressflow-wm-*` watcher is allowed while running, and no `pressflow-wm-*` plugins — watcher or action — may remain loaded after daemon shutdown).
+  No leftover `kwin-*.js` action scripts remain (`pressflow.sock` and `pressflow.lock` are expected while the daemon is running; only the persistent `pressflow-wm-*` watcher is allowed while running, and `isScriptLoaded` must return `false` for every recorded `pressflow-wm-*` plugin after daemon shutdown).

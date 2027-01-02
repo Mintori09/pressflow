@@ -151,6 +151,23 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
         },
     )?;
 
+    let signals = calloop::signals::Signals::new(&[
+        calloop::signals::Signal::SIGTERM,
+        calloop::signals::Signal::SIGINT,
+    ])
+    .map_err(DaemonError::Calloop)?;
+    event_loop
+        .handle()
+        .insert_source(signals, |event, _, state| {
+            if matches!(
+                event.signal(),
+                calloop::signals::Signal::SIGTERM | calloop::signals::Signal::SIGINT
+            ) {
+                state.handle_event(ipc::dbus::DaemonEvent::Quit);
+            }
+        })
+        .map_err(|err| DaemonError::Calloop(err.error))?;
+
     spawn_uds_server(tx.clone());
     spawn_dbus_server(tx.clone());
     spawn_tray(tx);

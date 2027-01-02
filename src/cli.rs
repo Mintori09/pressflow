@@ -27,6 +27,8 @@ pub enum Commands {
     Status,
     /// Ask the daemon to reload configuration
     Reload,
+    /// Gracefully stop the running daemon
+    Quit,
     /// Run an action directly by key path without opening HUD
     Run {
         /// Key path segments to execute (e.g. `a b`)
