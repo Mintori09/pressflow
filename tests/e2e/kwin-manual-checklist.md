@@ -24,4 +24,4 @@ g = ["wm:switch_to_desktop:{input:Desktop}", "Go Desktop"]
   ls -la "$XDG_RUNTIME_DIR/pressflow/"
   qdbus6 org.kde.KWin /Scripting
   ```
-  No leftover `kwin-*.js` action scripts remain (`pressflow.sock` and `pressflow.lock` are expected while the daemon is running, and the persistent `pressflow-wm-*` watcher is allowed while running but must be removed after daemon shutdown).
+  No leftover `kwin-*.js` action scripts remain (`pressflow.sock` and `pressflow.lock` are expected while the daemon is running; only the persistent `pressflow-wm-*` watcher is allowed while running, and no `pressflow-wm-*` plugins — watcher or action — may remain loaded after daemon shutdown).
