@@ -1,71 +1,22 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use config::action::WmAction;
 use pressflow_core::ExecutionError;
 use zbus::blocking::Connection;
 
-use crate::wm_adapter::{WM_CLI_TIMEOUT, WmAdapter, WmBackendKind};
+use crate::wm_adapter::{WmAdapter, WmBackendKind};
 
+#[path = "wm_kwin_bridge.rs"]
+mod bridge;
 #[path = "wm_kwin_runner.rs"]
 mod runner;
 #[path = "wm_kwin_script.rs"]
 mod script;
 
+use bridge::{KWinExecError, KWinState};
+use script::refocus_target_window_script;
+
 pub use script::{build_kwin_script, krohnkite_shortcut_for, shortcut_name_for};
-
-#[derive(Default)]
-struct KWinState {
-    conn: Option<Connection>,
-    /// Tracks the previous virtual desktop switched *via this adapter*.
-    /// Note: external desktop switches outside Pressflow are not observed.
-    last_desktop: Option<u32>,
-}
-
-struct KWinExecError {
-    err: ExecutionError,
-    reset_conn: bool,
-}
-
-impl KWinExecError {
-    fn transport(err: ExecutionError) -> Self {
-        Self {
-            err,
-            reset_conn: true,
-        }
-    }
-
-    fn logical(err: ExecutionError) -> Self {
-        Self {
-            err,
-            reset_conn: false,
-        }
-    }
-}
-
-impl KWinState {
-    fn connection(&mut self) -> Result<&Connection, KWinExecError> {
-        if self.conn.is_none() {
-            let builder = zbus::blocking::connection::Builder::session()
-                .map_err(|err| {
-                    KWinExecError::transport(ExecutionError::CommandFailed(format!(
-                        "failed to build session D-Bus connection: {err}"
-                    )))
-                })?
-                .method_timeout(WM_CLI_TIMEOUT);
-            let conn = builder.build().map_err(|err| {
-                KWinExecError::transport(ExecutionError::CommandFailed(format!(
-                    "failed to connect to session D-Bus: {err}"
-                )))
-            })?;
-            self.conn = Some(conn);
-        }
-        self.conn.as_ref().ok_or_else(|| {
-            KWinExecError::transport(ExecutionError::CommandFailed(
-                "D-Bus connection unavailable".into(),
-            ))
-        })
-    }
-}
 
 #[derive(Default)]
 pub struct KWinAdapter {
@@ -211,9 +162,35 @@ impl KWinAdapter {
         .unwrap_or(false)
     }
 
+    fn needs_active_window(action: WmAction) -> bool {
+        !matches!(
+            action,
+            WmAction::SwitchNextDesktop
+                | WmAction::SwitchPrevDesktop
+                | WmAction::SwitchLastDesktop
+                | WmAction::SwitchToDesktop(_)
+        )
+    }
+
+    fn refocus_target_window(
+        conn: &Connection,
+        target_window_id: Option<&str>,
+    ) -> Result<(), KWinExecError> {
+        let script = refocus_target_window_script(target_window_id, std::process::id());
+        runner::run_kwin_script(conn, &script).map_err(KWinExecError::transport)
+    }
+
     fn execute_with_state(state: &mut KWinState, action: WmAction) -> Result<(), KWinExecError> {
         let last_desktop = state.last_desktop;
+        // Establish the connection first so a lazily started watcher is active
+        // before we snapshot the most recently tracked active window.
+        state.connection()?;
+        let target_window = state.last_active_window();
         let conn = state.connection()?;
+
+        if Self::needs_active_window(action) {
+            Self::refocus_target_window(conn, target_window.as_deref())?;
+        }
 
         if let Some(krohnkite_shortcut) = krohnkite_shortcut_for(action)
             && Self::is_krohnkite_loaded(conn)
@@ -344,18 +321,46 @@ impl KWinAdapter {
     }
 }
 
+impl KWinAdapter {
+    fn lock_state(&self) -> MutexGuard<'_, KWinState> {
+        match self.state.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                let mut guard = poisoned.into_inner();
+                *guard = KWinState::default();
+                self.state.clear_poison();
+                guard
+            }
+        }
+    }
+}
+
 impl WmAdapter for KWinAdapter {
     fn backend(&self) -> WmBackendKind {
         WmBackendKind::KWinWayland
     }
 
     fn execute(&self, action: WmAction) -> Result<(), ExecutionError> {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.lock_state();
         match Self::execute_with_state(&mut state, action) {
             Ok(()) => Ok(()),
             Err(exec_err) => {
                 if exec_err.reset_conn {
-                    state.conn = None;
+                    state.reset_connection();
+                }
+                Err(exec_err.err)
+            }
+        }
+    }
+
+    fn prepare(&self) -> Result<(), ExecutionError> {
+        let mut state = self.lock_state();
+        let result = state.connection().map(|_| ());
+        match result {
+            Ok(()) => Ok(()),
+            Err(exec_err) => {
+                if exec_err.reset_conn {
+                    state.reset_connection();
                 }
                 Err(exec_err.err)
             }
@@ -371,5 +376,29 @@ mod tests {
     fn kwin_adapter_new_is_lazy_without_dbus() {
         let adapter = KWinAdapter::new();
         assert_eq!(adapter.backend(), WmBackendKind::KWinWayland);
+    }
+
+    #[test]
+    fn poisoned_state_resets_to_default() {
+        let adapter = KWinAdapter::new();
+        let poison = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut guard = adapter.state.lock().unwrap();
+            guard.last_desktop = Some(7);
+            panic!("poison kwin state");
+        }));
+        assert!(poison.is_err());
+        let mut guard = adapter.lock_state();
+        assert_eq!(guard.last_desktop, None);
+        assert!(guard.conn.is_none());
+        assert!(!adapter.state.is_poisoned());
+
+        guard.last_desktop = Some(3);
+        drop(guard);
+        let guard = adapter.lock_state();
+        assert_eq!(
+            guard.last_desktop,
+            Some(3),
+            "subsequent locks must not reset recovered state"
+        );
     }
 }

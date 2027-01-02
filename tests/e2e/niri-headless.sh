@@ -16,6 +16,9 @@ if [[ -z "$CLIENT" ]]; then
     exit 0
 fi
 
+if [[ -n "${WAYLAND_DISPLAY:-}" && "$WAYLAND_DISPLAY" != /* ]]; then
+    WAYLAND_DISPLAY="${XDG_RUNTIME_DIR:?}/$WAYLAND_DISPLAY"
+fi
 e2e_init
 
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then

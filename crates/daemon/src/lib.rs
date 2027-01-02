@@ -1,7 +1,8 @@
 mod action;
 mod state;
+mod wm_worker;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use calloop::EventLoop;
 use config::{ConfigHealth, ConfigManager, default_config_path};
@@ -101,6 +102,7 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
 
     let mut event_loop: EventLoop<'_, DaemonState> = EventLoop::try_new()?;
     let (state_tx, state_rx) = calloop::channel::channel::<StateEvent>();
+    let (wm_done_tx, wm_done_rx) = calloop::channel::channel::<()>();
 
     let submit_tx = state_tx.clone();
     let cancel_tx = state_tx;
@@ -131,6 +133,15 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
         })
         .map_err(|err| DaemonError::Calloop(err.error))?;
 
+    event_loop
+        .handle()
+        .insert_source(wm_done_rx, |event, _, state| {
+            if let calloop::channel::Event::Msg(()) = event {
+                state.handle_wm_job_done();
+            }
+        })
+        .map_err(|err| DaemonError::Calloop(err.error))?;
+
     attach_to_calloop(
         conn,
         event_queue,
@@ -144,14 +155,20 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
     spawn_dbus_server(tx.clone());
     spawn_tray(tx);
 
-    let mut state = DaemonState::with_runtime(config_manager, backend, hud);
+    let mut state = DaemonState::with_runtime(config_manager, backend, hud, wm_done_tx);
     eprintln!("[daemon] pressflow daemon started (config: {path_str})");
 
+    let mut loop_result: Result<(), DaemonError> = Ok(());
     while state.is_running() {
-        event_loop.dispatch(None, &mut state)?;
+        if let Err(err) = event_loop.dispatch(None, &mut state) {
+            loop_result = Err(DaemonError::Calloop(err));
+            break;
+        }
         let handle = event_loop.handle();
         state.apply_pending_timers(&handle);
     }
+
+    state.shutdown_wm_worker(Duration::from_secs(5));
 
     if let Err(err) = std::fs::remove_file(&sock_path)
         && err.kind() != std::io::ErrorKind::NotFound
@@ -163,6 +180,7 @@ pub fn run(config_path: Option<PathBuf>) -> Result<(), DaemonError> {
     }
     state.reap_settings_child();
 
+    loop_result?;
     Ok(())
 }
 

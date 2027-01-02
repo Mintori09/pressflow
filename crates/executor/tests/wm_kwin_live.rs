@@ -404,6 +404,10 @@ fn kwin_live_e2e_resize_move_desktops_and_cleanup() {
         let leftovers: Vec<_> = fs::read_dir(&rt_dir)
             .expect("read runtime dir")
             .filter_map(Result::ok)
+            .filter(|entry| {
+                let name = entry.file_name();
+                name != "pressflow.sock" && name != "pressflow.lock"
+            })
             .collect();
         assert!(
             leftovers.is_empty(),

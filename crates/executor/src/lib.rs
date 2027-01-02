@@ -71,6 +71,10 @@ impl PressflowExecutor {
         self.config = config;
     }
 
+    pub fn prepare_wm(&self) -> Result<(), ExecutionError> {
+        self.wm.prepare()
+    }
+
     pub fn execute_with_input(
         &mut self,
         action: &ActionNode,

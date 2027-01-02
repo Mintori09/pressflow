@@ -247,6 +247,12 @@ pub fn detect_wm() -> WmBackendKind {
 pub trait WmAdapter: Send + Sync {
     fn backend(&self) -> WmBackendKind;
     fn execute(&self, action: WmAction) -> Result<(), ExecutionError>;
+
+    /// Optional eager initialization (for example starting a watcher) so the
+    /// adapter can observe state before the first action runs.
+    fn prepare(&self) -> Result<(), ExecutionError> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Default)]

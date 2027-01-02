@@ -50,7 +50,12 @@ pub fn build_swaymsg_args(action: WmAction) -> Vec<String> {
         WmAction::SwitchNextDesktop => vec!["workspace".into(), "next".into()],
         WmAction::SwitchPrevDesktop => vec!["workspace".into(), "prev".into()],
         WmAction::SwitchLastDesktop => vec!["workspace".into(), "back_and_forth".into()],
-        WmAction::SwitchToDesktop(n) => vec!["workspace".into(), "number".into(), n.to_string()],
+        WmAction::SwitchToDesktop(n) => vec![
+            "workspace".into(),
+            "--no-auto-back-and-forth".into(),
+            "number".into(),
+            n.to_string(),
+        ],
         WmAction::MoveNextDesktop => {
             vec!["move container to workspace next; workspace next".into()]
         }
@@ -62,7 +67,7 @@ pub fn build_swaymsg_args(action: WmAction) -> Vec<String> {
         }
         WmAction::MoveToDesktop(n) => {
             vec![format!(
-                "move container to workspace number {n}; workspace number {n}"
+                "move container to workspace number {n}; workspace --no-auto-back-and-forth number {n}"
             )]
         }
         WmAction::MoveNextDesktopSilent => vec![
@@ -127,11 +132,14 @@ impl WmAdapter for SwayAdapter {
             ));
         }
         let args = build_swaymsg_args(action);
-        let (success, _stdout, stderr) = run_cli_with_timeout(SWAYMSG_BIN, &args, WM_CLI_TIMEOUT)?;
+        let (success, stdout, stderr) = run_cli_with_timeout(SWAYMSG_BIN, &args, WM_CLI_TIMEOUT)?;
         if !success {
+            let detail = match (stderr.trim(), stdout.trim()) {
+                ("", out) if !out.is_empty() => out,
+                (err, _) => err,
+            };
             return Err(ExecutionError::CommandFailed(format!(
-                "swaymsg failed: {}",
-                stderr.trim()
+                "swaymsg failed: {detail}"
             )));
         }
         Ok(())
@@ -177,7 +185,10 @@ mod tests {
                 WmAction::SwitchLastDesktop,
                 &["workspace", "back_and_forth"],
             ),
-            (WmAction::SwitchToDesktop(2), &["workspace", "number", "2"]),
+            (
+                WmAction::SwitchToDesktop(2),
+                &["workspace", "--no-auto-back-and-forth", "number", "2"],
+            ),
             (
                 WmAction::MoveNextDesktop,
                 &["move container to workspace next; workspace next"],
@@ -192,7 +203,9 @@ mod tests {
             ),
             (
                 WmAction::MoveToDesktop(3),
-                &["move container to workspace number 3; workspace number 3"],
+                &[
+                    "move container to workspace number 3; workspace --no-auto-back-and-forth number 3",
+                ],
             ),
             (
                 WmAction::MoveNextDesktopSilent,
